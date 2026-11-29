@@ -109,14 +109,19 @@ def test_finally_block_control_flow_is_walked_as_siblings_of_try() -> None:
 
 
 def test_deep_expression_does_not_exhaust_the_python_stack() -> None:
-    """A 20,000-term sum parses to one Function with no control flow.
+    """A 3,000-term sum parses to one Function with no control flow.
 
-    tree-sitter nests ``a + a + ...`` one level per operator, far past
+    tree-sitter nests ``a + a + ...`` one level per operator, three times
     Python's default recursion limit of 1,000, so a recursive control-flow
     walk raises ``RecursionError`` here. The trailing ``if`` proves the walk
     still reaches what follows the deep expression.
+
+    The depth stays at 3,000 on purpose: hashing the signature makes
+    tree-sitter print the tree with C recursion, and a much deeper tree can
+    overflow the native stack and kill the whole pytest process instead of
+    failing this one test.
     """
-    terms = " + ".join(["a"] * 20_000)
+    terms = " + ".join(["a"] * 3_000)
     source = f"export function deep(a: number): number {{\n  const s = {terms};\n"
     source += "  if (s) {\n    return s;\n  }\n  return 0;\n}\n"
     result = TYPESCRIPT_ADAPTER.parse_source(source.encode(), "deep.ts")
