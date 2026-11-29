@@ -72,3 +72,10 @@ def test_init_opens_no_sockets(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 def test_reserved_command_opens_no_sockets():
     result = runner.invoke(app, ["sync"])
     assert result.exit_code == 2
+
+
+def test_zombie_opens_no_sockets(tmp_path: Path):
+    (tmp_path / "a.py").write_text("def f(x):\n    return x\n")
+    (tmp_path / "b.ts").write_text("export function g(x: number) { return x; }\n")
+    result = runner.invoke(app, ["zombie", str(tmp_path), "--format", "json"])
+    assert result.exit_code == 0

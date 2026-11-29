@@ -1,0 +1,218 @@
+"""``instinct zombie``: an Ephemeral Scan that prints a Zombie Index and stores nothing.
+
+The scan reads source files, parses them through the extension-keyed
+registry, computes metrics in memory and hands both to
+:func:`savviety_instinct.report.zombie.compute`. It needs no
+``.instinct/`` directory, config file or git checkout, and it writes no
+file, so it is safe to run on any tree, including a read-only one. The
+``instinct run`` suppress list is deliberately not used: a fixed skip list
+(:data:`SKIP_DIRS`) keeps the scan free of configuration. Files are parsed
+from bytes read here, under their scan-root-relative path, so every path
+in the report is relative with forward slashes and no absolute path can
+leak into output that is compared across machines. Serves PZA-FR-10,
+PZA-FR-11 and PZA-FR-13.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+from enum import StrEnum
+from pathlib import Path, PurePosixPath
+from typing import Any, Final
+
+import typer
+from rich.console import Console
+from rich.table import Table
+
+from savviety_instinct.core.types import AnalysisContext, Language
+from savviety_instinct.report.zombie import ZombieReport
+
+SKIP_DIRS: Final = frozenset({"node_modules", ".next", "dist", "build", ".venv"})
+"""Directory names never entered; they hold dependencies or generated output."""
+
+_HEURISTIC_NOTE: Final = "Heuristic: the Zombie Index is a ranking aid, not a verdict."
+
+_LANGUAGES: Final = {"python": Language.PYTHON, "typescript": Language.TYPESCRIPT}
+"""``--lang`` names mapped to the languages they select."""
+
+_LANGUAGE_OF_EXTENSION: Final = {
+    ".py": Language.PYTHON,
+    ".ts": Language.TYPESCRIPT,
+    ".mts": Language.TYPESCRIPT,
+    ".cts": Language.TYPESCRIPT,
+    ".tsx": Language.TYPESCRIPT,
+}
+"""Extensions the scan picks up, and the language each belongs to."""
+
+
+class OutputFormat(StrEnum):
+    """Output formats for ``instinct zombie``; a closed enum so Typer rejects others with exit 2. Serves PZA-FR-10."""
+
+    RICH = "rich"
+    JSON = "json"
+
+
+def parse_languages(value: str) -> frozenset[Language]:
+    """Parse a ``--lang`` comma list into languages.
+
+    An unknown name is a usage error (exit 2) rather than silently ignored,
+    so a typo cannot produce an empty scan that looks healthy.
+    Serves PZA-FR-10.
+    """
+    selected: set[Language] = set()
+    for name in (part.strip() for part in value.split(",")):
+        if name not in _LANGUAGES:
+            raise typer.BadParameter(
+                f"unknown language {name!r}; choose from {', '.join(sorted(_LANGUAGES))}"
+            )
+        selected.add(_LANGUAGES[name])
+    return frozenset(selected)
+
+
+def discover(root: Path, languages: frozenset[Language]) -> list[tuple[Path, str]]:
+    """Return ``(path, relative posix path)`` for each file to scan, in sorted order.
+
+    Skip-list directories are pruned during the walk instead of filtered
+    afterwards, so ``node_modules`` is never traversed. ``.d.ts`` files
+    hold types only and are skipped. A file given as ``root`` is scanned
+    on its own, named by its basename. Serves PZA-FR-10.
+    """
+    found: list[tuple[Path, str]] = []
+
+    def wanted(name: str) -> bool:
+        lang = _LANGUAGE_OF_EXTENSION.get(PurePosixPath(name).suffix)
+        return lang in languages and not name.endswith(".d.ts")
+
+    if root.is_file():
+        return [(root, root.name)] if wanted(root.name) else []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
+        for name in sorted(filenames):
+            if wanted(name):
+                full = Path(dirpath) / name
+                found.append((full, full.relative_to(root).as_posix()))
+    found.sort(key=lambda pair: pair[1])
+    return found
+
+
+def scan(root: Path, scan_root: str, languages: frozenset[Language], top: int) -> ZombieReport:
+    """Parse and measure every discovered file, then score the lot.
+
+    A file that cannot be read is skipped and noted on stderr, not fatal. A
+    file with syntax errors is still measured on what parsed and counted in
+    ``files_with_errors``. Imports are local because the analysis layers
+    load tree-sitter, which ``--help`` does not need. Serves PZA-FR-10 and PZA-FR-11.
+    """
+    from savviety_instinct.analyze import METRICS_REGISTRY
+    from savviety_instinct.analyze.pipeline import build_artifacts
+    from savviety_instinct.parse.adapter import get_adapter
+    from savviety_instinct.report.zombie import compute
+
+    results = []
+    metrics = []
+    unreadable = 0
+    for path, rel in discover(root, languages):
+        try:
+            source = path.read_bytes()
+        except OSError:
+            unreadable += 1
+            continue
+        result = get_adapter(path.suffix).parse_source(source, rel)
+        results.append(result)
+        ctx = AnalysisContext(parse_result=result)
+        for artifact in build_artifacts(Path(rel), result):
+            for metric in METRICS_REGISTRY:
+                if artifact.kind in metric.applies_to:
+                    metrics.append((artifact, metric.compute(artifact, ctx)))
+    if unreadable:
+        print(f"[skipped] {unreadable} unreadable file(s)", file=sys.stderr)
+    return compute(results, metrics, top=top, scan_root=scan_root, languages=languages)
+
+
+def to_json(report: ZombieReport) -> str:
+    """Serialize a report with the fixed key order of the public interface.
+
+    No timestamp is included, and every path is already relative, so two
+    scans of one tree give byte-identical output. Serves PZA-FR-11.
+    """
+    payload: dict[str, Any] = {
+        "tool_version": report.tool_version,
+        "scan_root": report.scan_root,
+        "languages": [lang.value for lang in report.languages],
+        "heuristic": True,
+        "zombie_index": report.zombie_index,
+        "band": report.band.value if report.band else None,
+        "sub_scores": [
+            {
+                "name": s.name,
+                "weight": s.weight,
+                "eligible": s.eligible,
+                "tripped": s.tripped,
+                "score": s.score,
+            }
+            for s in report.sub_scores
+        ],
+        "files_scanned": report.files_scanned,
+        "files_with_errors": report.files_with_errors,
+        "functions_scored": report.functions_scored,
+        "hotspots": [
+            {
+                "file_path": h.file_path,
+                "line": h.line,
+                "qualname": h.qualname,
+                "language": h.language.value,
+                "kind": h.kind.value,
+                "signals": list(h.signals),
+                "hint": h.hint,
+            }
+            for h in report.hotspots
+        ],
+    }
+    return json.dumps(payload, indent=2)
+
+
+def render_rich(report: ZombieReport) -> None:
+    """Print the report for a person: index, band, sub-scores, counts and hotspots. Serves PZA-FR-11."""
+    console = Console()
+    if report.zombie_index is None:
+        console.print("No functions found to score.")
+        console.print(_HEURISTIC_NOTE)
+        return
+    console.print(f"Zombie Index: {report.zombie_index} ({report.band})")
+    table = Table("Sub-score", "Weight", "Tripped", "Eligible", "Score")
+    for s in report.sub_scores:
+        table.add_row(s.name, str(s.weight), str(s.tripped), str(s.eligible), f"{s.score:.3f}")
+    console.print(table)
+    console.print(
+        f"{report.files_scanned} files scanned, {report.files_with_errors} with errors, "
+        f"{report.functions_scored} functions scored"
+    )
+    if report.hotspots:
+        spots = Table("Location", "Symbol", "Signals", "Hint")
+        for h in report.hotspots:
+            spots.add_row(f"{h.file_path}:{h.line}", h.qualname, ", ".join(h.signals), h.hint)
+        console.print(spots)
+    console.print(_HEURISTIC_NOTE)
+
+
+def run_zombie(path: Path, fmt: OutputFormat, top: int, lang: str, fail_above: int | None) -> None:
+    """Run the scan, print it and exit 1 when the gate fails.
+
+    The gate fails when the index exceeds ``fail_above``, or when there is
+    no index at all and a threshold was given: an empty scan cannot show
+    the tree is healthy. A missing path is a usage error (exit 2).
+    Serves PZA-FR-10 and PZA-FR-13.
+    """
+    languages = parse_languages(lang)
+    if not path.exists():
+        typer.echo(f"Path not found: {path}", err=True)
+        raise typer.Exit(code=2)
+    report = scan(path, str(path) if str(path) != "" else ".", languages, top)
+    if fmt is OutputFormat.JSON:
+        typer.echo(to_json(report))
+    else:
+        render_rich(report)
+    if fail_above is not None and (report.zombie_index is None or report.zombie_index > fail_above):
+        raise typer.Exit(code=1)

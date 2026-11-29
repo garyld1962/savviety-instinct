@@ -2,6 +2,7 @@
 
 Commands:
     instinct version   — print tool version and every registered metric version
+    instinct zombie    — score a tree for Zombie Code without storing anything
     instinct init      — scaffold .instinct/config.yaml and .gitignore entries
     instinct sync      — R2 reserved; prints "not available in this release"
     instinct curate    — R3 reserved
@@ -197,6 +198,36 @@ def run_cmd(
         f"{summary.functions_analyzed} functions analyzed",
         err=True,
     )
+
+
+@app.command("zombie")
+def zombie_cmd(
+    path: Path = typer.Argument(  # noqa: B008
+        Path("."), help="File or directory to scan (default: current directory)."
+    ),
+    fmt: str = typer.Option("rich", "--format", help="Output format: rich or json."),
+    top: int = typer.Option(10, "--top", min=0, help="Number of hotspots to list."),
+    lang: str = typer.Option(
+        "python,typescript", "--lang", help="Comma list of languages: python, typescript."
+    ),
+    fail_above: int | None = typer.Option(
+        None, "--fail-above", min=0, max=100, help="Exit 1 when the index is above this."
+    ),
+) -> None:
+    """Score PATH for Zombie Code and print the Zombie Index. Stores nothing.
+    \f
+
+    Registration only: the scan lives in ``cli/zombie.py``, imported here so
+    ``--help`` stays fast. ``--format`` is validated there as an enum, a bad
+    value exiting 2. Serves PZA-FR-10 and PZA-FR-11.
+    """
+    from savviety_instinct.cli.zombie import OutputFormat, run_zombie
+
+    try:
+        output = OutputFormat(fmt)
+    except ValueError as e:
+        raise typer.BadParameter(f"choose rich or json, not {fmt!r}") from e
+    run_zombie(path, output, top, lang, fail_above)
 
 
 _RESERVED_COMMAND_MESSAGE_FMT = (
