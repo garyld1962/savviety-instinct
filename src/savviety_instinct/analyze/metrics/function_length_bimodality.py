@@ -46,23 +46,42 @@ MIN_VALID_N: int = 4
 HIGH_CONFIDENCE_N: int = 30
 
 
+def _central_moment(samples: Sequence[int], mean: float, order: int) -> float:
+    """Population central moment of `order`, dividing by n rather than n - 1.
+
+    The population form is what Pearson's coefficient is defined over.
+    """
+    return sum((x - mean) ** order for x in samples) / len(samples)
+
+
 def _bimodality_coefficient(samples: Sequence[int]) -> float:
     """Pearson's moment coefficient of bimodality. Returns 0.0 if undefined."""
     n = len(samples)
     if n < MIN_VALID_N:
         return 0.0
     mean = statistics.fmean(samples)
-    m2 = sum((x - mean) ** 2 for x in samples) / n
+    m2 = _central_moment(samples, mean, 2)
     if m2 == 0:  # all values identical — bimodality undefined
         return 0.0
-    m3 = sum((x - mean) ** 3 for x in samples) / n
-    m4 = sum((x - mean) ** 4 for x in samples) / n
+    m3 = _central_moment(samples, mean, 3)
+    m4 = _central_moment(samples, mean, 4)
     skewness = m3 / (m2**1.5)
     kurtosis = m4 / (m2**2) - 3  # excess kurtosis
     denom = kurtosis + 3 * (n - 1) ** 2 / ((n - 2) * (n - 3))
     if denom == 0:  # defensive — shouldn't happen for n ≥ 4
         return 0.0
     return float((skewness**2 + 1) / denom)
+
+
+def _calibration(n: int) -> tuple[Confidence, str]:
+    """Return the confidence and note for a coefficient computed over `n` Functions.
+
+    Below :data:`HIGH_CONFIDENCE_N` the value is reported but marked LOW,
+    because the coefficient is unstable on small samples.
+    """
+    if n < HIGH_CONFIDENCE_N:
+        return Confidence.LOW, f"n={n} (below calibration min {HIGH_CONFIDENCE_N})"
+    return Confidence.HIGH, f"n={n}"
 
 
 class FunctionLengthBimodalityMetric:
@@ -111,14 +130,7 @@ class FunctionLengthBimodalityMetric:
             )
 
         bc = _bimodality_coefficient(counts)
-
-        if n < HIGH_CONFIDENCE_N:
-            confidence = Confidence.LOW
-            notes = f"n={n} (below calibration min {HIGH_CONFIDENCE_N})"
-        else:
-            confidence = Confidence.HIGH
-            notes = f"n={n}"
-
+        confidence, notes = _calibration(n)
         return MetricValue(
             metric_id=self.id,
             value=bc,

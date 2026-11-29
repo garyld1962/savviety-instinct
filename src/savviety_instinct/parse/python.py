@@ -20,6 +20,7 @@ from tree_sitter import Language as TSLanguage
 from tree_sitter import Node, Parser, Tree
 
 from savviety_instinct.core.types import Language, SourceRange
+from savviety_instinct.parse._read import read_and_parse
 from savviety_instinct.parse.doc_quality import classify_doc_quality
 from savviety_instinct.parse.hashing import hash_ast_sexp
 from savviety_instinct.parse.types import (
@@ -124,20 +125,11 @@ class PythonAdapter:
         """Read `path` and parse it, turning an ``OSError`` into an ``IO`` error.
 
         An unreadable file returns an empty result with one error instead of
-        raising, so the run skips it and continues. Serves FR-5 and NFR-10.
+        raising, so the run skips it and continues. The reading is shared
+        with the TypeScript adapter through :func:`read_and_parse`.
+        Serves FR-5 and NFR-10.
         """
-        try:
-            source = path.read_bytes()
-        except OSError as exc:
-            return ParseResult(
-                file_path=str(path),
-                language=Language.PYTHON,
-                functions=(),
-                classes=(),
-                call_sites=(),
-                errors=(ParseError(kind=ParseErrorKind.IO, message=str(exc), source_range=None),),
-            )
-        return self.parse_source(source, str(path))
+        return read_and_parse(path, Language.PYTHON, self.parse_source)
 
     def parse_source(self, source: bytes, file_path: str) -> ParseResult:
         """Parse `source` bytes, keeping partial output when syntax errors exist.
@@ -240,6 +232,16 @@ def _block_of(node: Node) -> Node | None:
 
 
 def _collect_cfns_rec(node: Node, file_path: str, depth: int, out: list[ControlFlowNode]) -> None:
+    """Append the control-flow nodes `node` contributes to `out`, recursing into its blocks.
+
+    The output is deliberately flat where the grammar nests: ELIF and ELSE
+    follow their IF, EXCEPT follows its TRY and CASE follows its MATCH as
+    siblings at the same depth, and a condition's boolean operators come
+    after the chain. NPATH and cognitive complexity both read that layout,
+    so it is a contract, not a convenience. Only a body's contents go one
+    level deeper. An inner boolean operator is skipped so a whole
+    ``a and b or c`` counts once, the Sonar rule. Serves FR-7 and FR-8.
+    """
     kind = _classify_cfn(node)
 
     if kind == ControlFlowNodeKind.BOOLEAN_SEQUENCE and _is_nested_boolean_operator(node):
@@ -804,9 +806,77 @@ def _decorator_qname_suffix(fn_node: Node, source: bytes) -> str:
     return ""
 
 
+def _unique_qualified_name(
+    node: Node, name: str, enclosing_class: str | None, source: bytes, seen: set[str]
+) -> str:
+    """Return the qualified name for `node`, made unique against `seen`, and record it.
+
+    Property accessors are told apart by :func:`_decorator_qname_suffix`
+    first; any other duplicate falls back to a line suffix, so the first
+    occurrence keeps the bare name.
+    """
+    base_qname = f"{enclosing_class}.{name}" if enclosing_class else name
+    qualified = base_qname + _decorator_qname_suffix(node, source)
+    if qualified in seen:
+        qualified = f"{qualified}@L{node.start_point[0] + 1}"
+    seen.add(qualified)
+    return qualified
+
+
+def _function_node(
+    node: Node,
+    name: str,
+    qualified: str,
+    enclosing_class: str | None,
+    source: bytes,
+    file_path: str,
+) -> FunctionDefNode:
+    """Project one ``function_definition`` into a ``FunctionDefNode``.
+
+    A definition with no body (only after a syntax error) keeps every
+    body-derived field at its dataclass default, which is what each
+    per-field ``None`` check used to produce one field at a time.
+    """
+    params = _extract_parameter_names(node, source)
+    body_node = node.child_by_field_name("body")
+    if body_node is None:
+        return FunctionDefNode(
+            name=name,
+            qualified_name=qualified,
+            enclosing_class=enclosing_class,
+            source_range=_source_range(node, file_path),
+            ast_hash=hash_ast_sexp(_sexp(node)),
+            parameter_names=params,
+            doc_quality=classify_doc_quality(None, name, params),
+        )
+    return FunctionDefNode(
+        name=name,
+        qualified_name=qualified,
+        enclosing_class=enclosing_class,
+        source_range=_source_range(node, file_path),
+        ast_hash=hash_ast_sexp(_sexp(node)),
+        parameter_names=params,
+        control_flow=_collect_control_flow(body_node, file_path),
+        statement_count=_count_statements(body_node),
+        identifier_names=_collect_identifiers(body_node, source),
+        delegation_kind=_classify_delegation(body_node, source, params),  # Slice 4b
+        silent_exception_count=_count_silent_handlers(body_node, source),
+        doc_quality=classify_doc_quality(_docstring(body_node, source), name, params),
+    )
+
+
 def _collect_functions(
     tree: Tree, source: bytes, file_path: str
 ) -> list[tuple[FunctionDefNode, Node]]:
+    """Return every top-level Function and method in `tree`, each beside its tree node.
+
+    The tree node rides along so :func:`_collect_call_sites` can map byte
+    ranges to callers without a second walk. Nested functions are not
+    entered: their body belongs to the enclosing Function (Slice 2). The
+    first of two same-named definitions keeps the bare name and later ones
+    take an ``@L<line>`` suffix, so artifact names stay unique. Serves FR-1
+    and PZA-FR-7.
+    """
     out: list[tuple[FunctionDefNode, Node]] = []
     seen_qnames: set[str] = set()
     stack: list[tuple[Node, str | None]] = [(tree.root_node, None)]
@@ -814,58 +884,11 @@ def _collect_functions(
         node, enclosing_class = stack.pop()
         if node.type == "function_definition":
             name_node = node.child_by_field_name("name")
-            if name_node is None:
-                continue
-            name = _text(name_node, source)
-            base_qname = f"{enclosing_class}.{name}" if enclosing_class else name
-            qualified = base_qname + _decorator_qname_suffix(node, source)
-            if qualified in seen_qnames:
-                # Fallback for non-property duplicates: append a line
-                # suffix. First occurrence keeps the bare name; later
-                # duplicates carry the line number.
-                qualified = f"{qualified}@L{node.start_point[0] + 1}"
-            seen_qnames.add(qualified)
-            params = _extract_parameter_names(node, source)
-            body_node = node.child_by_field_name("body")
-            control_flow = (
-                _collect_control_flow(body_node, file_path) if body_node is not None else ()
-            )
-            statement_count = _count_statements(body_node) if body_node is not None else 0
-            identifier_names = (
-                _collect_identifiers(body_node, source) if body_node is not None else ()
-            )
-            delegation_kind = (
-                _classify_delegation(body_node, source, params)
-                if body_node is not None
-                else DelegationKind.NONE
-            )
-            out.append(
-                (
-                    FunctionDefNode(
-                        name=name,
-                        qualified_name=qualified,
-                        enclosing_class=enclosing_class,
-                        source_range=_source_range(node, file_path),
-                        ast_hash=hash_ast_sexp(_sexp(node)),
-                        parameter_names=params,
-                        control_flow=control_flow,
-                        statement_count=statement_count,
-                        identifier_names=identifier_names,
-                        delegation_kind=delegation_kind,  # Slice 4b
-                        silent_exception_count=(
-                            _count_silent_handlers(body_node, source)
-                            if body_node is not None
-                            else 0
-                        ),
-                        doc_quality=classify_doc_quality(
-                            _docstring(body_node, source) if body_node is not None else None,
-                            name,
-                            params,
-                        ),
-                    ),
-                    node,
-                )
-            )
+            if name_node is not None:
+                name = _text(name_node, source)
+                qualified = _unique_qualified_name(node, name, enclosing_class, source, seen_qnames)
+                fn = _function_node(node, name, qualified, enclosing_class, source, file_path)
+                out.append((fn, node))
             # Do not recurse into nested functions for Slice 2
             continue
         new_enclosing = enclosing_class
@@ -917,6 +940,16 @@ def _collect_call_sites(
     file_path: str,
     fn_with_nodes: list[tuple[FunctionDefNode, Node]],
 ) -> list[CallSiteNode]:
+    """Return every call inside a Function, with its caller and whether it resolves in-file.
+
+    The caller is the smallest Function whose byte range holds the call, so
+    a call in a method is not credited to its class. A call resolves when it
+    names a top-level Function or a method of the caller's own class; that
+    is all intra-file resolution can know without type flow (NFR-21). With
+    no Functions there is no tree node to reach the root from, so module
+    calls in a file with no Functions are not reported. Serves FR-1 and
+    NFR-21.
+    """
     # Build byte-range → qualified_name map directly from the tuples — zero extra tree walks.
     ranges: list[tuple[int, int, str]] = [
         (tree_node.start_byte, tree_node.end_byte, fn.qualified_name)

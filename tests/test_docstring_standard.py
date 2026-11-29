@@ -86,6 +86,41 @@ def test_public_surface_has_docstrings_with_serves(path: Path) -> None:
     assert not problems, "\n".join(problems)
 
 
+def _is_public(qualname: str) -> bool:
+    """True when no dotted part of ``qualname`` is private.
+
+    Mirrors the :mod:`ast` walk above: a public method of a private class,
+    or anything nested under a private name, is outside the gate.
+    """
+    return not any(part.startswith("_") for part in qualname.split("."))
+
+
+@pytest.mark.parametrize("path", _FILES, ids=_IDS)
+def test_public_surface_is_reasoned(path: Path) -> None:
+    """Instinct's own Python adapter must judge every public doc ``REASONED``.
+
+    The :mod:`ast` check above proves a docstring exists; this one proves
+    the PZA-FR-7 classifier, the rule ``instinct zombie`` applies to user
+    code, accepts it, so the tool passes its own doc-quality bar.
+    Serves PZA-FR-2 and PZA-FR-12.
+    """
+    from savviety_instinct.parse.python import PythonAdapter
+    from savviety_instinct.parse.types import DocQualityKind
+
+    result = PythonAdapter().parse_path(path)
+    problems = [
+        f"{fn.qualified_name}: {fn.doc_quality.value}"
+        for fn in result.functions
+        if _is_public(fn.qualified_name) and fn.doc_quality is not DocQualityKind.REASONED
+    ]
+    problems += [
+        f"{cls.name}: {cls.doc_quality.value}"
+        for cls in result.classes
+        if _is_public(cls.name) and cls.doc_quality is not DocQualityKind.REASONED
+    ]
+    assert not problems, "\n".join(problems)
+
+
 @pytest.mark.parametrize("path", _FILES, ids=_IDS)
 def test_citations_resolve(path: Path) -> None:
     known = _prd_numbers()

@@ -123,28 +123,33 @@ class InstinctConfig(BaseModel):
 
         Accumulates all violations and raises a single ValueError listing every
         one, so the caller sees the full picture in a single pass rather than
-        whack-a-mole'ing one field at a time.
+        whack-a-mole'ing one field at a time. The rules are a table of
+        ``(broken, message)`` pairs rather than one ``if`` each, so adding a
+        guarantee adds a row, not another independent branch.
         """
         if self.scope is not Scope.CORPORATE:
             return self
-        violations: list[str] = []
-        if self.sync_allowed:
-            violations.append(
-                "sync_allowed must be false when scope is 'corporate' (D10 hard guarantee)"
-            )
-        if self.remote_apis_allowed:
-            violations.append(
-                "remote_apis_allowed must be false when scope is 'corporate' (D5 hard guarantee)"
-            )
-        if self.include_in_cross_project:
-            violations.append(
-                "include_in_cross_project must be false when scope is 'corporate' (D8 hard guarantee)"
-            )
-        if self.llm_backend is LlmBackend.ANTHROPIC:
-            violations.append(
+        rules = (
+            (
+                self.sync_allowed,
+                "sync_allowed must be false when scope is 'corporate' (D10 hard guarantee)",
+            ),
+            (
+                self.remote_apis_allowed,
+                "remote_apis_allowed must be false when scope is 'corporate' (D5 hard guarantee)",
+            ),
+            (
+                self.include_in_cross_project,
+                "include_in_cross_project must be false when scope is 'corporate' "
+                "(D8 hard guarantee)",
+            ),
+            (
+                self.llm_backend is LlmBackend.ANTHROPIC,
                 "llm_backend='anthropic' is not allowed when scope is 'corporate' "
-                "(D5 hard guarantee — outbound API traffic from corporate code)"
-            )
+                "(D5 hard guarantee — outbound API traffic from corporate code)",
+            ),
+        )
+        violations = [message for broken, message in rules if broken]
         if violations:
             raise ValueError("; ".join(violations))
         return self

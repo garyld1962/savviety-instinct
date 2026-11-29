@@ -12,6 +12,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import cache
 from importlib import resources
+from typing import Any
 
 import yaml
 
@@ -78,6 +79,17 @@ def load_cognitive_rules(language: Language) -> CognitiveRules:
             f"YAML declares language={raw.get('language')!r} but loader called with "
             f"{language.value!r}"
         )
+    return CognitiveRules(language=language, increments=_parse_increments(raw, filename))
+
+
+def _parse_increments(raw: Any, filename: str) -> dict[ControlFlowNodeKind, CognitiveIncrement]:
+    """Turn the YAML ``increments`` table into typed rules, one per control-flow kind.
+
+    Split from :func:`load_cognitive_rules` so the file checks and the
+    table checks read as two steps. An unknown kind and a missing kind
+    are both errors naming `filename`, so a bad rules file fails at load
+    rather than mid-walk. Serves FR-7 and NFR-15.
+    """
     increments: dict[ControlFlowNodeKind, CognitiveIncrement] = {}
     for kind_str, rule in raw["increments"].items():
         try:
@@ -94,4 +106,4 @@ def load_cognitive_rules(language: Language) -> CognitiveRules:
     missing = set(ControlFlowNodeKind) - set(increments)
     if missing:
         raise ValueError(f"{filename} is missing rules for {sorted(k.value for k in missing)}")
-    return CognitiveRules(language=language, increments=increments)
+    return increments
