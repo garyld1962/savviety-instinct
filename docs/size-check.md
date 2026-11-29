@@ -1,0 +1,20 @@
+# Size check
+
+The size check asks whether the Zombie Index hotspot list only restates function size. For each pinned repository, `scripts/size_check.py` fetches the pinned commit, runs `instinct zombie <clone> --format json --top 10`, and counts how many of the 10 hotspots are also among the 10 largest Functions by statement count in the same files. A repository passes when the overlap is 5 or less. Serves PZA-FR-14.
+
+The Zombie Index is a heuristic: a ranking aid for where to look first, not a verdict on code quality.
+
+## Result
+
+- Date: 2026-11-29
+- Tool version: instinct 0.1.0
+- Command: `uv run python scripts/size_check.py`
+- Exit code: 1 (one repository failed)
+
+```text
+requests 3c7baaa05ab4aa49cc819ce3a819d260de19c157 overlap=8 FAIL
+click 08b803cf32ceb2ae6a772c62d5da42757a897d44 overlap=4 PASS
+httpx e347fb5e93b91f7cf63a575f595f33db8d90fe20 overlap=2 PASS
+```
+
+The check fails on requests: 8 of its 10 hotspots are among its 10 largest Functions, so on that codebase the ranking mostly follows size. click and httpx pass. Per the Size check decision in `docs/plans/2026-11-29-polyglot-zombie-alignment.md`, this result goes to the owner. Weights, ceilings, ranking and the check itself were left unchanged.
