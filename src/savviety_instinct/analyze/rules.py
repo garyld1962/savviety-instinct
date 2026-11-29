@@ -46,7 +46,8 @@ class CognitiveRules:
 
 _LANG_TO_FILENAME: dict[Language, str] = {
     Language.PYTHON: "python.yaml",
-    # Language.RUST / CSHARP / TYPESCRIPT added by Slices 7–8
+    Language.TYPESCRIPT: "typescript.yaml",
+    # Language.RUST / CSHARP added by Slices 7–8
 }
 
 
