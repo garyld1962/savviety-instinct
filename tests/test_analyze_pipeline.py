@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 from pathlib import Path
 
 import pytest
@@ -113,10 +114,18 @@ def test_discover_files_selects_only_registered_extensions(tmp_path: Path) -> No
 
 
 def test_build_artifacts_takes_language_from_parse_result() -> None:
+    """Guard that artifacts carry the ParseResult's language, not a constant.
+
+    The Python fixture is relabelled as TypeScript so that a ``build_artifacts``
+    which hard-codes ``Language.PYTHON`` fails here; asserting on an unmodified
+    Python result could not tell the two implementations apart.
+    """
     path = FIXTURES / "metric_fixtures.py"
-    result = get_adapter(path.suffix).parse_path(path)
+    result = dataclasses.replace(
+        get_adapter(path.suffix).parse_path(path), language=Language.TYPESCRIPT
+    )
     artifacts = build_artifacts(path, result)
     assert artifacts[0].kind is ArtifactKind.MODULE
     assert all(a.kind is ArtifactKind.FUNCTION for a in artifacts[1:])
     assert len(artifacts) == 1 + len(result.functions)
-    assert {a.language for a in artifacts} == {Language.PYTHON}
+    assert {a.language for a in artifacts} == {Language.TYPESCRIPT}
