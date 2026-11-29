@@ -1,0 +1,74 @@
+{
+  "id": "polyglot-zombie-alignment--20261129T181124Z/milestone-review/r4",
+  "absence_claims": [
+    {
+      "claim": "No recursive Python function remains in the control-flow walk: _walk_cfns, _freeze, _count_statements, _collect_identifiers, _count_silent_handlers, _collect_functions, _collect_classes, _collect_call_sites and _collect_syntax_errors all use an explicit stack.",
+      "surface": "src/savviety_instinct/parse/typescript.py"
+    },
+    {
+      "claim": "The Rich hotspot table has no Language column.",
+      "surface": "src/savviety_instinct/cli/zombie.py"
+    },
+    {
+      "claim": "No cell taken from the report reaches Rich without `escape`.",
+      "surface": "src/savviety_instinct/cli/zombie.py"
+    }
+  ],
+  "components": [
+    "Repo config, CI and dependencies",
+    "Docs: decisions and traceability",
+    "Size check script",
+    "Parse adapter and Python parser",
+    "TypeScript parser",
+    "Analyze pipeline, rules and metrics",
+    "Zombie report",
+    "CLI",
+    "Package-wide standards and audits"
+  ],
+  "considered_rejected": [
+    "A correctness finding on _build_function for the native crash in `str(signature)`: a function holding an expression nested more than about 23,000 levels segfaults the process at the default 8 MB stack. Not raised as a code fault because no plausible source file nests that deep at that stack size; the risk it creates for the new 20,000-term test is raised under concept/tests instead.",
+    "The iterative control-flow walk emitting nodes in a different order from the recursive one: rejected, the differential run over 4,010 files and 15,100 functions showed no difference in any ParseResult.",
+    "`_is_nested_boolean` costing quadratic time on a long || chain: rejected, a 5,000-term chain parsed without a visible delay and performance is outside the breakpoint profile.",
+    "`discover` reading a symlinked file that points outside the scan root: rejected, this is a local CLI reading the user's own tree, and os.walk does not follow directory links.",
+    "test_unknown_format_is_usage_error asserting only the exit code: rejected, the fallback-to-rich mutation fails it, so it does its job.",
+    "test_unreadable_file_is_skipped_and_noted patching Path.read_bytes globally: rejected, the patch passes every other path through and monkeypatch restores it.",
+    "dialect/typescript-types on the .ts/.tsx fixtures: rejected, the fixtures are parser inputs written to hold particular shapes, not product TypeScript."
+  ],
+  "findings": [
+    "F-17",
+    "F-5",
+    "F-9",
+    "F-10",
+    "F-11",
+    "F-7"
+  ],
+  "inspected": [
+    "Profile /home/gary/repos/instinct/.claude/skills/domain-review/profiles/breakpoint.yaml (domains: concept/security, concept/correctness, concept/tests always; concept/skill-prose conditional, not fired: no skill prose files in the diff)",
+    "No worker-dispatch tool exists in this session, so the three domains were applied in this one pass instead of by separate workers",
+    "src/savviety_instinct/parse/typescript.py (whole file at HEAD)",
+    "src/savviety_instinct/cli/zombie.py (whole file at HEAD)",
+    "src/savviety_instinct/cli/app.py zombie_cmd (lines 203-231)",
+    "scripts/size_check.py (lines 1-50)",
+    "Test changes in commits 2a1f24d..HEAD: tests/test_parse_typescript.py, tests/test_cli_zombie.py, tests/integration/test_typescript_metrics.py, tests/fixtures/typescript/nesting.ts",
+    "Probe: TYPESCRIPT_ADAPTER.parse_source on functions nested 600, 5,000 and 30,000 deep (a + chain, a call chain, a || chain, parentheses, ternaries, nested ifs, an else-if chain), one process per case",
+    "Differential run: control flow and whole ParseResult from the pre-fix adapter (2a1f24d~1) against HEAD on 4,010 .ts/.tsx files holding 15,100 functions: 0 differences",
+    "Mutation runs on a scratch copy of src/ (constant TypeScript shape hash; finally walk removed; unreadable file made fatal; unreadable note removed; .cts dropped from the zombie extension map; single-file PATH returning []; bad --format falling back to rich): each one failed a test",
+    "Probes for else-with-comment, overload doc comments, non-Latin doc comments, finally blocks and control-flow ordering",
+    "uv run pytest (770 passed), uv run ruff check src tests (clean), uv run mypy src (clean)",
+    "tests/test_parse_typescript.py::test_deep_expression_does_not_exhaust_the_python_stack run under `ulimit -s 4096`",
+    "docs/prds/polyglot-zombie-alignment/PRD.md line 127 (PZA-FR-9), read as context",
+    "docs/runs/polyglot-zombie-alignment--20261129T181124Z/receipt.json, read as context for the earlier findings"
+  ],
+  "not_verified": [
+    "Behaviour on Windows: the backslash path fault in scan follows from pathlib rules and was not run",
+    "src/savviety_instinct/report/zombie.py, tests/test_report_zombie.py and tests/test_report_zombie_properties.py: not re-read this round beyond the by_file lookup lines",
+    "src/savviety_instinct/parse/python.py, parse/adapter.py, parse/types.py, parse/doc_quality.py body (only the _WORD pattern and a classify_doc_quality probe), analyze/**, storage/**, config/**, graph/**, core/**: not re-read this round",
+    "tests/test_parse_doc_quality.py, tests/test_parse_silent_exceptions.py, tests/test_parse_adapter.py, tests/test_analyze_*.py, tests/test_docstring_standard.py, tests/test_no_network.py, tests/test_parse_typescript_properties.py: not re-read this round",
+    ".github/workflows/ci.yml beyond the runs-on line, pyproject.toml, uv.lock, .gitignore, CLAUDE.md, docs/size-check.md, the traceability doc",
+    "jev-gate invariant pre-audit: not run",
+    "The deep-nesting crash depth on macOS and on CI runners: only measured on this Linux host at 8 MB and 4 MB stack"
+  ],
+  "outcome": "Needs changes",
+  "round": 4,
+  "stage": "Milestone review"
+}

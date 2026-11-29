@@ -1,0 +1,15 @@
+{
+  "run": "polyglot-zombie-alignment--20261129T181124Z",
+  "plan_file": "docs/plans/2026-11-29-polyglot-zombie-alignment.md",
+  "verdict": null,
+  "gate_state": "Exhausted",
+  "trigger": "terminal-state-not-success",
+  "mode": "lightweight",
+  "recommendations": [
+    {"id": "R-001", "target": "plan-template", "type": "add-rubric-rule", "summary": "One command per acceptance bullet, and no bullet may assert a state a later task reverses", "evidence": "docs/runs/polyglot-zombie-alignment--20261129T165011Z/receipt.json (Task 12), docs/runs/polyglot-zombie-alignment--20261129T180646Z/receipt.json (Task 1)", "actionable": true, "confidence": "high"},
+    {"id": "R-002", "target": "execute-plan-skill", "type": "improve-prompt", "summary": "The implementer prompt should tell a lane to move its worktree to the run branch before the trailer search", "evidence": "docs/runs/polyglot-zombie-alignment--20261129T180646Z/receipt.json#tasks.1", "actionable": true, "confidence": "high"},
+    {"id": "R-003", "target": "claude-md/commands", "type": "tune-threshold", "summary": "Raise fix_cycle_limit.per_run above 20 for plans with three milestones, or run one milestone per plan", "evidence": "receipt.json#limit_reached", "actionable": true, "confidence": "medium"},
+    {"id": "R-004", "target": "aers-readiness", "type": "add-rubric-rule", "summary": "A success check must name a remedy that can change its outcome; hotspot ranking ignores weights and ceilings", "evidence": "receipt.json#findings.F-28", "actionable": false, "confidence": "medium"}
+  ],
+  "headline": "One command per acceptance bullet, and no bullet may assert a state a later task reverses"
+}

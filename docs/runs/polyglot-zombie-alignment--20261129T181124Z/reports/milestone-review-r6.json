@@ -1,0 +1,85 @@
+{
+  "id": "polyglot-zombie-alignment--20261129T181124Z/milestone-review/r6",
+  "absence_claims": [
+    {
+      "claim": "`scan` has no guard around `parse_source` or `metric.compute`; the only try/except in the function wraps `path.read_bytes()` (lines 118-122).",
+      "surface": "src/savviety_instinct/cli/zombie.py"
+    },
+    {
+      "claim": "`discover` passes no `onerror` handler to `os.walk` (line 91), and nothing in the file counts or reports a directory that could not be listed.",
+      "surface": "src/savviety_instinct/cli/zombie.py"
+    },
+    {
+      "claim": "The Rich hotspot table has no Language column (line 204).",
+      "surface": "src/savviety_instinct/cli/zombie.py"
+    },
+    {
+      "claim": "`_leading_doc` has no step that climbs over overload signatures and no filter for linter or compiler directive comments (lines 684-708).",
+      "surface": "src/savviety_instinct/parse/typescript.py"
+    }
+  ],
+  "components": [
+    "Repo config, CI and dependencies",
+    "Docs: decisions and traceability",
+    "Size check script",
+    "Parse adapter and Python parser",
+    "TypeScript parser",
+    "Analyze pipeline, rules and metrics",
+    "Zombie report",
+    "CLI",
+    "Package-wide standards and audits"
+  ],
+  "considered_rejected": [
+    "tests: dropping the task that walks a `case` arm's value in `_walk_case` (so `case a || b:` loses its BOOLEAN_SEQUENCE) leaves all 773 tests passing. Not raised: round 5 weighed the same gap and rejected it because `case a || b:` is rare and the effect is one point; I agree.",
+    "correctness: `function f(n) { for (let i = 0; i < n; i++) { g(i); } }` still gives statement_count 3 against 2 for `for...of` (the earlier F-6). Not raised: it is not among this round's fingerprints and rounds 3 to 5 did not carry it; noted here so it is not lost.",
+    "correctness: `/**/` above a function is read as an empty JSDoc and classed PARROT, not MISSING. Not raised: both kinds count as unexplained, so no trip changes.",
+    "correctness: native segfault in `hash_ast_sexp(str(signature))` on trees nested about 23,000 deep. Not raised, as in rounds 4 and 5: no plausible source file nests that deep.",
+    "security: CI workflow has no `permissions:` block and pins actions by tag. Not raised: the job only checks out, builds and tests, uses no secrets, and earlier rounds reached the same view.",
+    "security: `discover` reads a symlinked file that points outside the scan root. Not raised: a local CLI reading the operator's own tree; os.walk does not follow directory links and nothing is written or executed.",
+    "tests: test_deep_expression_does_not_exhaust_the_python_stack still segfaults under `ulimit -s 1024`. Not raised: round 5 accepted the 3,000-term depth with that same result, and it passes at 1536, 2048 and 8192."
+  ],
+  "findings": [
+    "F-5",
+    "F-9",
+    "F-22",
+    "F-10",
+    "F-11",
+    "F-7",
+    "F-4",
+    "F-23"
+  ],
+  "inspected": [
+    "Profile .claude/skills/domain-review/profiles/breakpoint.yaml and the concept prompts security.md, correctness.md, tests.md, _severity.md",
+    "src/savviety_instinct/parse/typescript.py lines 40-982 (read in full; probed with parse_source)",
+    "src/savviety_instinct/cli/zombie.py (read in full; probed with `uv run instinct zombie`)",
+    "src/savviety_instinct/cli/app.py zombie_cmd (lines 203-230)",
+    "src/savviety_instinct/report/zombie.py lines 150-484",
+    "src/savviety_instinct/parse/doc_quality.py lines 60-203 (probed classify_doc_quality)",
+    "src/savviety_instinct/parse/python.py lines 515-592 (_count_silent_handlers, _is_silent_statement, _is_empty_value, _is_logging_call, _docstring)",
+    "src/savviety_instinct/analyze/pipeline.py build_artifacts (line 149-166, grep only)",
+    "scripts/size_check.py (read in full)",
+    ".github/workflows/ci.yml (read in full)",
+    "tests/test_parse_typescript.py lines 111-160 (the two stack tests, run under ulimit -s 8192, 2048, 1536, 1024)",
+    "tests/test_cli_zombie.py test_unknown_format_is_usage_error (lines 115-117)",
+    "Full suite at HEAD: `uv run pytest -q -x --no-cov` gave 781 passed",
+    "Mutation runs on a scratch copy of src/ and tests/ (773 tests, tests/test_migration.py left out because it does not run from a copy): 23 mutations across parse/typescript.py, parse/python.py and cli/zombie.py",
+    "Earlier round reports under docs/runs/polyglot-zombie-alignment--20261129T181124Z/ (read as context for the 18 fingerprints, not reviewed)"
+  ],
+  "not_verified": [
+    "No worker agents were dispatched: this session has no agent-dispatch tool, so the three Domain lenses (security, correctness, tests) were applied in turn by this one agent",
+    "jev-gate verify_code_invariants pre-audit: not run",
+    "Docstring-only changes in src/savviety_instinct/analyze/metrics/*.py, analyze/persistence.py, analyze/rules.py, config/*, core/types.py, graph/*, storage/*, parse/adapter.py, parse/types.py, parse/hashing.py and the package __init__.py files: not opened in this round",
+    "src/savviety_instinct/core/cognitive_rules/typescript.yaml: not opened",
+    "src/savviety_instinct/report/zombie.py lines 1-149 (constants, hints, SubScore): not opened",
+    "src/savviety_instinct/parse/python.py outside lines 515-592: not opened",
+    "tests/test_report_zombie.py, tests/test_report_zombie_properties.py, tests/test_parse_typescript_properties.py, tests/test_parse_adapter.py, tests/test_analyze_pipeline.py, tests/test_analyze_rules.py, tests/test_cli_version.py, tests/test_docstring_standard.py, tests/test_no_network.py, tests/test_parse_doc_quality.py: run as part of the suite and the mutation runs, but not read",
+    "tests/fixtures/typescript/* : not read; exercised only through the tests",
+    "pyproject.toml, uv.lock, .gitignore, CLAUDE.md: not opened",
+    "Windows behaviour behind the `scan` path fingerprint: not run on Windows; the verdict rests on reading the code",
+    "The `--format` fallback mutation for zombie_cmd was not re-run this round; the verdict rests on reading the test and the code",
+    "dialect/typescript-types and dialect/typescript-async overlays: not applied to the .ts/.tsx fixtures"
+  ],
+  "outcome": "Approve",
+  "round": 6,
+  "stage": "Milestone review"
+}

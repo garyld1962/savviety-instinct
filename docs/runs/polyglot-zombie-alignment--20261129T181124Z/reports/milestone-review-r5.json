@@ -1,0 +1,101 @@
+{
+  "id": "polyglot-zombie-alignment--20261129T181124Z/milestone-review/r5",
+  "absence_claims": [
+    {
+      "claim": "No fixture has a `&&`, `||`, `??` or ternary inside an `if` condition, a loop header or a `switch` value; the only `??` is inside `(a ?? b ?? t) && (a || b)` in flow.ts line 48.",
+      "surface": "tests/fixtures/typescript/*.ts and component.tsx"
+    },
+    {
+      "claim": "No loud case has a handler that calls a plain function (`handle(exc)`) or returns a non-empty list, dict, object or array.",
+      "surface": "tests/test_parse_silent_exceptions.py LOUD_CASES"
+    },
+    {
+      "claim": "`scan` has no guard around `parse_source` or `metric.compute`; only `read_bytes` is inside a try block.",
+      "surface": "src/savviety_instinct/cli/zombie.py"
+    },
+    {
+      "claim": "The hotspot table has no Language column.",
+      "surface": "src/savviety_instinct/cli/zombie.py render_rich"
+    }
+  ],
+  "components": [
+    "Repo config, CI and dependencies",
+    "Docs: decisions and traceability",
+    "Size check script",
+    "Parse adapter and Python parser",
+    "TypeScript parser",
+    "Analyze pipeline, rules and metrics",
+    "Zombie report",
+    "CLI",
+    "Package-wide standards and audits"
+  ],
+  "considered_rejected": [
+    "tests: test_deep_expression_does_not_exhaust_the_python_stack at 3,000 terms still segfaults at a 1 MB stack - not re-raised: it passes at 2 MB and has about 7x headroom at the default 8 MB, so the earlier 'close to the limit' fault is gone",
+    "correctness: native segfault in `hash_ast_sexp(str(signature))` on very deep trees (else-if chain between 15,000 and 20,000 arms, sum of about 23,000 terms at 8 MB) - rejected again as in round 4: no plausible source file nests that deep; the test-side risk is raised under concept/tests",
+    "tests: `_count_statements` mutations survive (counting a `\"use strict\"` directive, and counting an expression-bodied arrow as 0) - not raised: each moves a count by one and cannot move a Function across the 3- or 5-statement thresholds in a realistic case",
+    "tests: `console.<any>` branch of the TypeScript `_is_logging_call` survives a mutation - not raised: the tests use console.error and console.log, and only rare calls such as console.table depend on that branch",
+    "tests: `_walk_case` emitting a case value's control flow one level deeper survives - not raised: `case a || b:` is rare and the effect is one nesting point",
+    "tests: Python bare string in a handler body (`except: \"ignored\"`) and the `is_missing` half of `_collect_syntax_errors` survive mutation - not raised: rare shapes with small effect",
+    "tests: `--lang \"python,\"` handling survives a mutation that ignores empty parts - both behaviours are acceptable, so no test is owed",
+    "tests: mutating only the lookup in `_score_function` to ignore language survives, but mutating `_clone_hashes` to ignore language is killed by test_clone_groups_never_cross_languages - the rule is pinned where it is decided",
+    "correctness: two classes named K in different namespaces of one file each list all methods of both - edge case, changes only the 2-method eligibility of same-named classes",
+    "correctness: methods of an anonymous class (`export default class extends Base {...}`, `const C = class {...}`) and object-literal methods become top-level Functions with no Class - PZA-FR-5 names classes and abstract classes only",
+    "correctness: a get/set pair on one line shares one metric key in report/zombie.py `_function_key` - one-line accessors carry no complexity, so no trip changes",
+    "correctness: `p.catch(() => {})` is not a swallowed handler - PZA-FR-7 speaks of handlers of try statements",
+    "correctness: `// TODO` above a function is classed REASONED - follows from the PZA-FR-7 rule that any non-parrot doc is REASONED; only linter and compiler directives are raised",
+    "correctness: index arithmetic, half-up rounding, band bounds and every trip threshold in report/zombie.py - each `>`/`>=` mutation is killed by tests/test_report_zombie.py; no fault found",
+    "security: path argument and file contents are the only untrusted input; discover uses os.walk (no directory symlink following), files are read as bytes, nothing is written or executed, Rich cells are escaped and JSON goes through json.dumps - no finding",
+    "security: CI workflow adds lint, build, pytest and probe steps only; tree-sitter-typescript is pinned to 0.23.*; scripts/size_check.py only prints pinned SHAs - no finding",
+    "dialect/typescript-types on tests/fixtures/typescript/*: the fixtures are parser inputs written to hold particular shapes, not product TypeScript",
+    "Tasks 9 to 12 appear in the diff although the plan-progress note says only tasks 1 to 8 ran: reviewed as present; nothing raised for absent work"
+  ],
+  "findings": [
+    "F-18",
+    "F-19",
+    "F-20",
+    "F-21",
+    "F-5",
+    "F-9",
+    "F-22",
+    "F-10",
+    "F-11",
+    "F-7",
+    "F-4"
+  ],
+  "inspected": [
+    "src/savviety_instinct/parse/typescript.py (whole file read; probes run through TYPESCRIPT_ADAPTER and TSX_ADAPTER)",
+    "src/savviety_instinct/cli/zombie.py (whole file read; `uv run instinct zombie` run on a scratch tree)",
+    "src/savviety_instinct/cli/app.py zombie_cmd",
+    "src/savviety_instinct/report/zombie.py (constants, band_for, _strength, index_from_sub_scores, _clone_hashes, _score_function, _file_trips, compute)",
+    "src/savviety_instinct/parse/doc_quality.py (_WORD, _CITATION, _DOC_TAGS, classify_doc_quality)",
+    "src/savviety_instinct/parse/python.py (_count_silent_handlers, _is_silent_statement, _is_empty_value, _is_logging_call, _docstring)",
+    "src/savviety_instinct/parse/types.py LOGGING_METHOD_NAMES",
+    "src/savviety_instinct/analyze/pipeline.py build_artifacts",
+    "tests/test_parse_typescript.py",
+    "tests/test_parse_silent_exceptions.py",
+    "tests/test_cli_zombie.py (lines 60-150)",
+    "tests/fixtures/typescript/*.ts and component.tsx (grep for conditions, loops, switch values and boolean operators)",
+    "tests/integration/test_typescript_metrics.py (finallyWithIf row only)",
+    "scripts/size_check.py",
+    "diff of .github/workflows/ci.yml, pyproject.toml and .gitignore",
+    "docs/prds/polyglot-zombie-alignment/PRD.md PZA-FR-4 to PZA-FR-14 and AERS.md error rows (context only)",
+    "Full suite: `uv run pytest -q` gave 770 passed",
+    "Mutation runs on a scratch copy of src/ and tests/ (repo files untouched): 60 single-line mutations of typescript.py, python.py, doc_quality.py, cli/zombie.py, cli/app.py and report/zombie.py, each followed by the suite",
+    "Stack-size runs: the two deep-tree tests in tests/test_parse_typescript.py under `ulimit -s` 4096, 3072, 2048, 1024 and 512"
+  ],
+  "not_verified": [
+    "Windows behaviour of cli/zombie.py scan (the ravioli path-separator fault was re-checked by reading the code only; nothing was run on Windows)",
+    "Docstring-only changes in src/savviety_instinct/storage/**, graph/**, config/**, core/types.py, analyze/metrics/*.py, analyze/persistence.py, analyze/rules.py and the package __init__.py files: not opened this round",
+    "src/savviety_instinct/parse/adapter.py, parse/hashing.py and core/cognitive_rules/typescript.yaml: not re-read this round",
+    "tests/test_report_zombie.py, tests/test_report_zombie_properties.py, tests/test_parse_doc_quality.py, tests/test_parse_typescript_properties.py, tests/test_analyze_*.py, tests/test_parse_adapter.py, tests/test_docstring_standard.py, tests/test_no_network.py, tests/test_cli_version.py: exercised by the suite and the mutation runs, not read line by line",
+    "uv.lock contents",
+    "docs/size-check.md and docs/plans/2026-11-29-polyglot-zombie-alignment-traceability.md",
+    "CLAUDE.md content change",
+    "jev-gate invariant pre-audit: skipped, the repo has no .jev-gate.toml so there are no invariants to send",
+    "Change Kind script (validate-plan/scripts/change_kind.py) was not run; every changed file was treated as code or other, none as skill prose",
+    "Domain workers were not dispatched as separate agents: this subagent has no agent-dispatch tool, so it applied each Domain's prompt itself, one lens at a time"
+  ],
+  "outcome": "Needs changes",
+  "round": 5,
+  "stage": "Milestone review"
+}
