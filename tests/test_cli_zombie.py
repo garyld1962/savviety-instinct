@@ -173,6 +173,44 @@ def test_rich_output_labels_heuristic(tmp_path: Path) -> None:
     assert "Zombie Index" in result.stdout and "Heuristic" in result.stdout
 
 
+def _cells(stdout: str, first_cell: str) -> list[str]:
+    """Return the cells of the one table row whose first cell is ``first_cell``.
+
+    Matching whole cells, not substrings of the output, is what makes the
+    assertions bite: ``swallow`` is a substring of ``swallowed`` and of the
+    hint, so a substring check would pass with the Symbol column deleted.
+    """
+    rows = [
+        [cell.strip() for cell in line.strip("│").split("│")]
+        for line in stdout.splitlines()
+        if line.startswith("│")
+    ]
+    matches = [row for row in rows if row[0] == first_cell]
+    assert len(matches) == 1, stdout
+    return matches[0]
+
+
+def test_rich_output_shows_sub_scores_counts_and_hotspot_row(tmp_path: Path) -> None:
+    """The default format carries every part of the report, not only its title.
+
+    Each assertion fails if ``render_rich`` loses the part it names: the
+    sub-score table, the counts line, or a column of the hotspot table.
+    The wide terminal keeps each row on one line so cells are not wrapped.
+    Serves PZA-FR-11.
+    """
+    result = runner.invoke(app, ["zombie", str(_tree(tmp_path))], env={"COLUMNS": "200"})
+    assert result.exit_code == 0, result.output
+    assert "Zombie Index: 25 (DRIFTING)" in result.stdout
+    assert _cells(result.stdout, "swallowed_pulse") == ["swallowed_pulse", "25", "1", "2", "1.000"]
+    assert "2 files scanned, 0 with errors, 2 functions scored" in result.stdout
+    assert _cells(result.stdout, "pkg/a.py:2") == [
+        "pkg/a.py:2",
+        "swallow",
+        "swallowed",
+        "Handle, re-raise or report the swallowed exception.",
+    ]
+
+
 def test_rich_empty_says_nothing_found(tmp_path: Path) -> None:
     assert "No functions found" in runner.invoke(app, ["zombie", str(tmp_path)]).stdout
 
