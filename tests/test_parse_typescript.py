@@ -131,17 +131,23 @@ def test_deep_expression_does_not_exhaust_the_python_stack() -> None:
 
 
 def test_long_else_if_chain_does_not_exhaust_the_python_stack() -> None:
-    """A 5,000-arm ``else if`` chain yields one IF and 4,999 flat ELIF siblings.
+    """A 1,200-arm ``else if`` chain yields one IF and 1,199 flat ELIF siblings.
 
     tree-sitter nests each ``else if`` inside the previous one, so a walk
     that recursed per arm would fail on generated dispatch code.
+
+    The chain stays at 1,200 arms on purpose: that is past Python's default
+    recursion limit of 1,000, which is what this test guards, while hashing
+    the signature makes tree-sitter print the tree with C recursion, and a
+    much longer chain can overflow a 2 MB native stack and kill the whole
+    pytest process instead of failing this one test.
     """
-    chain = "if (a === 0) {}" + "".join(f" else if (a === {i}) {{}}" for i in range(1, 5_000))
+    chain = "if (a === 0) {}" + "".join(f" else if (a === {i}) {{}}" for i in range(1, 1_200))
     source = f"export function chain(a: number): void {{\n  {chain}\n}}\n"
     result = TYPESCRIPT_ADAPTER.parse_source(source.encode(), "chain.ts")
     assert result.ok
     control_flow = result.functions[0].control_flow
-    assert Counter(node.kind for node in control_flow) == Counter({K.IF: 1, K.ELIF: 4_999})
+    assert Counter(node.kind for node in control_flow) == Counter({K.IF: 1, K.ELIF: 1_199})
 
 
 def test_switch_is_match_and_each_arm_is_case() -> None:
