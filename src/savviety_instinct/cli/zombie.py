@@ -24,6 +24,7 @@ from typing import Any, Final
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
 from savviety_instinct.core.types import AnalysisContext, Language
@@ -174,7 +175,15 @@ def to_json(report: ZombieReport) -> str:
 
 
 def render_rich(report: ZombieReport) -> None:
-    """Print the report for a person: index, band, sub-scores, counts and hotspots. Serves PZA-FR-11."""
+    """Print the report for a person: index, band, sub-scores, counts and hotspots.
+
+    Every cell that comes from the report is escaped before Rich sees it.
+    Rich reads ``[word]`` as a style tag and drops it, which would turn the
+    route ``app/[id]/page.tsx`` into ``app//page.tsx`` and print a
+    ``[getter]``/``[setter]`` accessor pair as two identical rows. All cells
+    are escaped, not only paths and symbols, so a later change to signal
+    names or hints cannot reintroduce the loss. Serves PZA-FR-11.
+    """
     console = Console()
     if report.zombie_index is None:
         console.print("No functions found to score.")
@@ -183,7 +192,9 @@ def render_rich(report: ZombieReport) -> None:
     console.print(f"Zombie Index: {report.zombie_index} ({report.band})")
     table = Table("Sub-score", "Weight", "Tripped", "Eligible", "Score")
     for s in report.sub_scores:
-        table.add_row(s.name, str(s.weight), str(s.tripped), str(s.eligible), f"{s.score:.3f}")
+        table.add_row(
+            escape(s.name), str(s.weight), str(s.tripped), str(s.eligible), f"{s.score:.3f}"
+        )
     console.print(table)
     console.print(
         f"{report.files_scanned} files scanned, {report.files_with_errors} with errors, "
@@ -192,7 +203,12 @@ def render_rich(report: ZombieReport) -> None:
     if report.hotspots:
         spots = Table("Location", "Symbol", "Signals", "Hint")
         for h in report.hotspots:
-            spots.add_row(f"{h.file_path}:{h.line}", h.qualname, ", ".join(h.signals), h.hint)
+            spots.add_row(
+                escape(f"{h.file_path}:{h.line}"),
+                escape(h.qualname),
+                escape(", ".join(h.signals)),
+                escape(h.hint),
+            )
         console.print(spots)
     console.print(_HEURISTIC_NOTE)
 

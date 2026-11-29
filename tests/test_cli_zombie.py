@@ -175,3 +175,30 @@ def test_rich_output_labels_heuristic(tmp_path: Path) -> None:
 
 def test_rich_empty_says_nothing_found(tmp_path: Path) -> None:
     assert "No functions found" in runner.invoke(app, ["zombie", str(tmp_path)]).stdout
+
+
+ACCESSOR_SOURCE = """
+export class Box {
+  get value(): number {
+    try {
+      return load();
+    } catch (e) {}
+    return 0;
+  }
+  set value(v: number) {
+    try {
+      store(v);
+    } catch (e) {}
+  }
+}
+"""
+
+
+def test_rich_output_keeps_bracketed_paths_and_symbols(tmp_path: Path) -> None:
+    """Square brackets in a path or symbol are data, not Rich markup (PZA-FR-11)."""
+    (tmp_path / "app" / "[id]").mkdir(parents=True)
+    (tmp_path / "app" / "[id]" / "x.ts").write_text(ACCESSOR_SOURCE)
+    result = runner.invoke(app, ["zombie", str(tmp_path)], env={"COLUMNS": "200"})
+    assert result.exit_code == 0, result.output
+    assert "app/[id]/x.ts" in result.stdout
+    assert "[getter]" in result.stdout and "[setter]" in result.stdout
