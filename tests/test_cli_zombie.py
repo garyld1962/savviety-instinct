@@ -10,6 +10,7 @@ import hashlib
 import json
 from pathlib import Path
 
+from pytest import MonkeyPatch
 from typer.testing import CliRunner
 
 from savviety_instinct.cli.app import app
@@ -118,6 +119,61 @@ def test_skip_list_and_declaration_files_are_not_scanned(tmp_path: Path) -> None
         (root / skipped / "x.py").write_text(PY_SOURCE)
     (root / "types.d.ts").write_text("export declare function f(): void;\n")
     assert _json(str(root))["files_scanned"] == 2
+
+
+def test_module_and_tsx_extensions_are_scanned(tmp_path: Path) -> None:
+    """``.mts``, ``.cts`` and ``.tsx`` files are discovered as TypeScript.
+
+    The command keeps its own extension map, separate from the adapter
+    registry, so the registry tests do not protect it: dropping an entry
+    there would silently shrink the scan. Serves PZA-FR-10.
+    """
+    for name in ("a.mts", "b.cts", "c.tsx"):
+        (tmp_path / name).write_text(TS_SOURCE)
+    data = _json(str(tmp_path))
+    assert data["files_scanned"] == 3
+    assert data["functions_scored"] == 3
+
+
+def test_single_file_path_is_scanned_under_its_basename(tmp_path: Path) -> None:
+    """A file given as PATH is scanned alone and named by its basename.
+
+    The sibling file proves the scan did not widen to the parent folder,
+    and the basename proves no directory part of PATH reaches the report.
+    Serves PZA-FR-10 and PZA-FR-11.
+    """
+    root = _tree(tmp_path)
+    (root / "pkg" / "other.py").write_text(PY_SOURCE)
+    data = _json(str(root / "pkg" / "a.py"))
+    assert data["files_scanned"] == 1
+    assert [h["file_path"] for h in data["hotspots"]] == ["a.py"]
+
+
+def test_unreadable_file_is_skipped_and_noted(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
+    """An unreadable file is skipped and counted on stderr, and the scan still succeeds.
+
+    ``Path.read_bytes`` is patched to raise for one file instead of using
+    ``chmod 000``, which root ignores, so the test behaves the same in a
+    container running as root. The note must go to stderr so that JSON on
+    stdout stays parseable. Serves PZA-FR-10.
+    """
+    root = _tree(tmp_path)
+    locked = root / "pkg" / "locked.py"
+    locked.write_text(PY_SOURCE)
+    read_bytes = Path.read_bytes
+
+    def deny_locked(self: Path) -> bytes:
+        if self == locked:
+            raise PermissionError(13, "Permission denied", str(self))
+        return read_bytes(self)
+
+    monkeypatch.setattr(Path, "read_bytes", deny_locked)
+    result = runner.invoke(app, ["zombie", str(root), "--format", "json"])
+    assert result.exit_code == 0, result.output
+    data = json.loads(result.stdout)
+    assert data["files_scanned"] == 2
+    assert all(h["file_path"] != "pkg/locked.py" for h in data["hotspots"])
+    assert "[skipped] 1 unreadable file(s)" in result.stderr
 
 
 def test_output_is_byte_identical_and_has_no_absolute_path(tmp_path: Path) -> None:
