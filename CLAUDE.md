@@ -26,4 +26,4 @@ adversarial_triggers:
   - src/savviety_instinct/storage/migrations/**
 fix_cycle_limit:
   per_finding: 3
-  per_run: 20
+  per_run: 40
