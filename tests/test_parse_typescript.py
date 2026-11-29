@@ -233,6 +233,42 @@ def test_shape_hash_ignores_identifier_and_literal_renames() -> None:
     assert a.ast_hash == b.ast_hash
 
 
+def test_shape_hash_differs_for_every_distinct_fixture_shape() -> None:
+    """No two ``flow.ts`` functions share a shape hash. Serves PZA-FR-4.
+
+    The rename test above only proves equal shapes hash equally, which a
+    constant hash also satisfies. The five ``flow.ts`` functions each use a
+    different control-flow construct, so comparing all of them, not just one
+    pair, also fails a hash that looks only at something they share, such as
+    the node type or the parameter count.
+    """
+    hashes = {f.name: f.ast_hash for f in _ts("flow.ts").functions}
+    assert set(hashes) == {"branches", "loops", "guarded", "pick", "pickValue"}
+    assert hashes["branches"] != hashes["loops"]
+    assert len(set(hashes.values())) == len(hashes)
+
+
+def test_shape_hash_changes_when_one_statement_is_added() -> None:
+    """One extra statement in the body changes the shape hash. Serves PZA-FR-4.
+
+    The two sources are built from one template and differ by a single
+    ``second;`` statement, so only the body's statement list can explain the
+    difference. A hash that read just the signature, or just the
+    control-flow nodes, would give both the same value.
+    """
+    template = (
+        "export function total(first: number, second: number): number {{\n"
+        "  if (first > 10) {{\n    return second + 5;\n  }}\n{extra}  return first;\n}}\n"
+    )
+    shorter = TYPESCRIPT_ADAPTER.parse_source(template.format(extra="").encode(), "a.ts")
+    longer = TYPESCRIPT_ADAPTER.parse_source(template.format(extra="  second;\n").encode(), "b.ts")
+    assert shorter.ok
+    assert longer.ok
+    assert longer.functions[0].statement_count == shorter.functions[0].statement_count + 1
+    assert shorter.functions[0].ast_hash != longer.functions[0].ast_hash
+    assert shorter.functions[0].ast_hash == _ts("shapes_a.ts").functions[0].ast_hash
+
+
 def test_malformed_file_yields_syntax_error_with_partial_output() -> None:
     result = _ts("malformed.ts")
     assert not result.ok
