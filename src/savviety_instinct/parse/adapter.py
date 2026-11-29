@@ -44,11 +44,19 @@ class LanguageAdapter(Protocol):
     """File suffixes this adapter claims, each with its leading dot."""
 
     def parse_source(self, source: bytes, file_path: str) -> ParseResult:
-        """Parse in-memory `source`, attributing results to `file_path`."""
+        """Parse in-memory `source`, attributing results to `file_path`.
+
+        [inferred] Separate from :meth:`parse_path` so tests and callers that
+        already hold bytes avoid a filesystem round trip. Serves PZA-FR-3.
+        """
         ...
 
     def parse_path(self, path: Path) -> ParseResult:
-        """Read and parse `path`; I/O failure becomes a `ParseError`."""
+        """Read and parse `path`; I/O failure becomes a `ParseError`.
+
+        Returning an error instead of raising lets the run continue past an
+        unreadable file. Serves FR-5 and NFR-10.
+        """
         ...
 
 
@@ -78,7 +86,8 @@ def get_adapter(extension: str) -> LanguageAdapter:
     """Return the adapter registered for `extension` (e.g. ``path.suffix``).
 
     Raises `ValueError` naming the supported extensions so a caller passing
-    an unsupported file gets an actionable message.
+    an unsupported file gets an actionable message. Serves PZA-FR-3
+    and NFR-15.
     """
     if extension not in _REGISTRY:
         raise ValueError(
@@ -93,6 +102,7 @@ def registered_extensions() -> frozenset[str]:
 
     File discovery filters on this set, so registering an adapter is the
     only step needed for the pipeline to start picking up its files.
+    Serves PZA-FR-3.
     """
     return frozenset(_REGISTRY)
 

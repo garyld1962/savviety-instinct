@@ -12,6 +12,12 @@ Commands:
 MVP commands that are not yet implemented in this slice (`run`, `report`,
 `explain`, `trend`, `vacuum`, `rebuild-db`) are intentionally NOT registered;
 Typer's default unknown-command error is sufficient.
+
+Typer prints a command's docstring as its ``--help`` text, so each
+command docstring puts its design notes after a form feed, which
+Click drops from help output. [inferred] Heavy layers are imported inside the
+commands that need them, keeping ``--help`` and ``init`` fast.
+Serves NFR-14 and FR-26.
 """
 
 from __future__ import annotations
@@ -62,7 +68,12 @@ def _callback(
 
 @app.command("version")
 def version_cmd() -> None:
-    """Print tool and metric versions."""
+    """Print tool and metric versions.
+    \f
+
+    Lists every registered metric with its version, so a report can be
+    matched to the formulas that produced it. Serves FR-8.
+    """
     # Lazy import, as in run_cmd: analyze pulls in tree-sitter and the
     # metric modules, which the other commands do not need.
     from savviety_instinct.analyze import METRICS_REGISTRY
@@ -95,7 +106,14 @@ def _ensure_gitignore_entries(gitignore_path: Path, entries: tuple[str, ...]) ->
 
 @app.command("init")
 def init_cmd() -> None:
-    """Scaffold .instinct/config.yaml and add runtime paths to .gitignore."""
+    """Scaffold .instinct/config.yaml and add runtime paths to .gitignore.
+    \f
+
+    [inferred] The database and reports are added to ``.gitignore`` because they
+    are per-machine output. An existing config is an error, not an
+    overwrite, so ``init`` never discards a declared ``scope``.
+    Serves FR-24 and FR-26.
+    """
     cwd = Path.cwd()
     config_path = cwd / ".instinct" / "config.yaml"
     try:
@@ -122,6 +140,11 @@ def run_cmd(
     while preserving the Slice 3 stdout output. Re-runs short-circuit
     via the dormant-artifact shortcut (arch §8.2). Full report layer
     arrives in Slice 6.
+    \f
+
+    Rows are sorted by file, line, name and metric before printing, so
+    output is identical across runs on the same input. A config error
+    exits 1 and a missing path exits 2. Serves FR-9, FR-12 and FR-25.
     """
     from savviety_instinct.analyze import run_pipeline_with_persistence
     from savviety_instinct.config.loader import ConfigFileError, load_config
@@ -189,29 +212,59 @@ def _reserved(cmd: str) -> None:
 
 @app.command("sync")
 def sync_cmd() -> None:
-    """Reserved (R2): push observations to the Postgres warehouse."""
+    """Reserved (R2): push observations to the Postgres warehouse.
+    \f
+
+    Registered rather than left unknown so the user gets the release
+    roadmap and exit code 2 instead of Typer's generic error
+    (docs/decisions/ADR-002-mvp-boundary.md). Serves NFR-15.
+    """
     _reserved("sync")
 
 
 @app.command("curate")
 def curate_cmd() -> None:
-    """Reserved (R3): pattern curation."""
+    """Reserved (R3): pattern curation.
+    \f
+
+    Registered rather than left unknown so the user gets the release
+    roadmap and exit code 2 instead of Typer's generic error
+    (docs/decisions/ADR-002-mvp-boundary.md). Serves NFR-15.
+    """
     _reserved("curate")
 
 
 @app.command("suggest")
 def suggest_cmd() -> None:
-    """Reserved (R4): suggestion generation."""
+    """Reserved (R4): suggestion generation.
+    \f
+
+    Registered rather than left unknown so the user gets the release
+    roadmap and exit code 2 instead of Typer's generic error
+    (docs/decisions/ADR-002-mvp-boundary.md). Serves NFR-15.
+    """
     _reserved("suggest")
 
 
 @app.command("apply")
 def apply_cmd() -> None:
-    """Reserved (R4): apply suggested changes."""
+    """Reserved (R4): apply suggested changes.
+    \f
+
+    Registered rather than left unknown so the user gets the release
+    roadmap and exit code 2 instead of Typer's generic error
+    (docs/decisions/ADR-002-mvp-boundary.md). Serves NFR-15.
+    """
     _reserved("apply")
 
 
 @app.command("serve")
 def serve_cmd() -> None:
-    """Reserved (R5): MCP server."""
+    """Reserved (R5): MCP server.
+    \f
+
+    Registered rather than left unknown so the user gets the release
+    roadmap and exit code 2 instead of Typer's generic error
+    (docs/decisions/ADR-002-mvp-boundary.md). Serves NFR-15.
+    """
     _reserved("serve")

@@ -9,7 +9,7 @@ mis-attributed identifier-dependent metric values (identifier_quality).
 
 Known residual corner: SourceRange is line-based, so two lambdas defined on
 the same line still collide. First match wins there; acceptable until
-SourceRange grows column precision.
+SourceRange grows column precision. Serves FR-7.
 """
 
 from __future__ import annotations
@@ -25,6 +25,7 @@ def resolve_function_node(
 
     Raises ValueError if the context has no parse_result, LookupError if no
     function in the parse_result matches the artifact's source_range.
+    Serves FR-7.
     """
     if context.parse_result is None:
         raise ValueError(f"{metric_id} requires AnalysisContext.parse_result to be populated.")

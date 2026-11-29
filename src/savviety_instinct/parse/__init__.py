@@ -1,6 +1,9 @@
 """Public API for the parse layer.
 
 Arch §5.5. Wrap tree-sitter; expose normalized nodes and per-language adapters.
+Callers above this layer see only the normalized node types, never a
+raw ``tree_sitter.Node``, which keeps metric code language-neutral.
+Serves FR-1.
 """
 
 from __future__ import annotations

@@ -20,6 +20,8 @@ KNOWN GAPS (metric_version=1.0.0):
 - No MAX_NPATH cap — Python ints arbitrary precision (storage-layer concern
   lands in Slice 5).
 - Lambda bodies attributed to enclosing function (Slice 2 design).
+
+Serves FR-7 and FR-8.
 """
 
 from __future__ import annotations
@@ -182,6 +184,14 @@ def _leaf_npath(node: ControlFlowNode) -> int:
 
 
 class NPathMetric:
+    """Function-scoped count of acyclic execution paths.
+
+    [inferred] Complements cyclomatic complexity: sequential branches add
+    to cyclomatic but multiply here, so NPATH separates a long chain of
+    independent ``if`` blocks from a single deep one. Shape-invariant.
+    Serves FR-7 and FR-8.
+    """
+
     id: str = "npath"
     version: str = "1.0.0"
     applies_to: frozenset[ArtifactKind] = frozenset({ArtifactKind.FUNCTION})
@@ -189,6 +199,10 @@ class NPathMetric:
     shape_invariant: bool = True
 
     def compute(self, artifact: Artifact, context: AnalysisContext) -> MetricValue:
+        """Return the path product over the function's top-level control flow.
+
+        Serves FR-7.
+        """
         fn = resolve_function_node(self.id, artifact, context)
         return MetricValue(
             metric_id=self.id,

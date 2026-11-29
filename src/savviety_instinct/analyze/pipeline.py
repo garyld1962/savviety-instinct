@@ -3,7 +3,8 @@
 Arch §5.3. Slice 3: single-threaded, synchronous, no storage writes. Yields
 `(Artifact, MetricValue)` tuples for CLI consumers. Parse errors are soft —
 file skipped, logged to stderr, counted in summary. Non-parse errors
-propagate.
+propagate. Each file is routed to its adapter by extension through
+the registry. Serves FR-5, FR-7, NFR-10 and PZA-FR-3.
 """
 
 from __future__ import annotations
@@ -29,7 +30,12 @@ from savviety_instinct.parse.types import FunctionDefNode, ParseResult
 
 @dataclass
 class PipelineSummary:
-    """Mutable summary. Callers drain the iterator before reading."""
+    """Mutable summary. Callers drain the iterator before reading.
+
+    [inferred] Mutable because it is filled while the generator runs;
+    returning it alongside the iterator lets the CLI stream results and
+    still print totals at the end. Serves FR-5.
+    """
 
     files_parsed: int = 0
     files_skipped: int = 0
@@ -42,7 +48,9 @@ def run_pipeline(
     """Return (generator of (Artifact, MetricValue), summary).
 
     The summary is a mutable dataclass updated as the generator yields. Callers
-    should drain the iterator before reading summary fields.
+    should drain the iterator before reading summary fields. A missing
+    `path` raises before the generator is created, so the CLI can report
+    it without starting a run. Serves FR-7 and FR-9.
     """
     if not path.exists():
         raise FileNotFoundError(f"Path not found: {path}")

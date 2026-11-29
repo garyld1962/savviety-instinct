@@ -1,4 +1,10 @@
-"""Storage layer — repository pattern Protocols and SQLAlchemy impl."""
+"""Storage layer — repository pattern Protocols and SQLAlchemy impl.
+
+``storage/`` is the only module that talks to SQLite (arch §2,
+§5.2); everything else goes through the Protocols re-exported here,
+so the backend can change without touching ``analyze/``.
+Serves FR-12.
+"""
 
 from savviety_instinct.storage.fingerprint import derive_repo_fingerprint
 from savviety_instinct.storage.interfaces import (

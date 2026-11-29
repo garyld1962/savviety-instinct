@@ -4,6 +4,7 @@ Walks the ControlFlowNode tree counting deepest nesting of block-level
 control structures only. Expression-level CFNs (TERNARY,
 BOOLEAN_SEQUENCE, COMPREHENSION) don't contribute — they're inline,
 don't change indentation, aren't what §1.4 targets.
+Serves FR-7 and FR-8.
 """
 
 from __future__ import annotations
@@ -45,6 +46,13 @@ def _max_depth(nodes: tuple[ControlFlowNode, ...], current: int = 0) -> int:
 
 
 class MaxNestingDepthMetric:
+    """Function-scoped deepest block nesting.
+
+    [inferred] Computed from the tree here rather than read from the
+    cached ``ControlFlowNode.nesting_depth``, because that cache counts
+    expression-level nodes the metric must skip. Serves FR-7.
+    """
+
     id: str = "max_nesting_depth"
     version: str = "1.0.0"
     applies_to: frozenset[ArtifactKind] = frozenset({ArtifactKind.FUNCTION})
@@ -52,6 +60,10 @@ class MaxNestingDepthMetric:
     shape_invariant: bool = True
 
     def compute(self, artifact: Artifact, context: AnalysisContext) -> MetricValue:
+        """Return the deepest block-level nesting in the function body.
+
+        Serves FR-7.
+        """
         fn = resolve_function_node(self.id, artifact, context)
         return MetricValue(
             metric_id=self.id,

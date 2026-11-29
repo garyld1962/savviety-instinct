@@ -17,6 +17,7 @@ Three derivation tiers (highest preference first):
    these so cross-machine deduplication can reject them.
 
 The source label is written to `runs.repo_fingerprint_source`.
+Serves FR-12.
 """
 
 from __future__ import annotations
@@ -37,7 +38,9 @@ def derive_repo_fingerprint(cwd: Path) -> tuple[str, RepoFingerprintSource]:
     """Compute the repo_fingerprint for the repo containing `cwd`.
 
     Returns (hex_digest, source_label). Always succeeds — the synthetic
-    fallback covers any non-git directory.
+    fallback covers any non-git directory. [inferred] Inputs are hashed so the
+    stored value never reveals a remote URL or local path.
+    Serves FR-12 and NFR-2.
     """
     # Tier 1: first-commit SHA. `--max-parents=0` returns root commits;
     # there's typically one. If multiple roots exist (merged unrelated

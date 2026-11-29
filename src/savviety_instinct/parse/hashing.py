@@ -12,6 +12,7 @@ Hasher selection (arch §16.2): `blake3` if importable, else `xxhash`. The
 choice is captured at import time in `HASH_ALGORITHM` so `tool_version` /
 provenance can record which backend produced a given digest (a future
 grammar/hasher bump is a deliberate `metric_version` event).
+Serves FR-9 and FR-13.
 """
 
 from __future__ import annotations
@@ -37,7 +38,7 @@ def normalize_sexp(sexp: str) -> str:
 
     Tree-sitter's str(node) output emits only node-type names and field labels
     — no identifier text, no literal values — so whitespace collapse is the
-    only normalization needed.
+    only normalization needed. Serves FR-9.
     """
     return _WHITESPACE_RE.sub(" ", sexp).strip()
 
@@ -47,6 +48,7 @@ def hash_ast_sexp(sexp: str) -> str:
 
     Returns a hex-encoded digest. Length depends on backend (blake3: 64 chars,
     xxhash64: 16 chars) but is stable for a given import session.
+    Serves FR-13.
     """
     normalized = normalize_sexp(sexp)
     encoded = normalized.encode("utf-8")

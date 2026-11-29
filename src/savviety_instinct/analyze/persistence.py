@@ -17,7 +17,8 @@ an earlier rename's) values.
 
 Per Slice 5 Scope #5, `context_hash` is partial: derived from
 `(language, enclosing_class_or_empty, caller_count, callee_count)`.
-The full D6 composition arrives in R2.
+The full D6 composition arrives in R2. Serves FR-12, FR-13, FR-14
+and NFR-7.
 """
 
 from __future__ import annotations
@@ -143,6 +144,10 @@ def run_pipeline_with_persistence(
     repo_fingerprint and commit/branch lookup.
     `run_meta_factory` is an injection point for tests; production callers
     can leave it None and a default RunMeta is built from cwd+config.
+
+    The run is closed in a ``finally`` block, so an exception or an
+    abandoned generator marks it ``FAILED`` instead of leaving it open.
+    Serves FR-12 and FR-14.
     """
     if not path.exists():
         raise FileNotFoundError(f"Path not found: {path}")

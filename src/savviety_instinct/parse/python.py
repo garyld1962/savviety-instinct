@@ -8,7 +8,7 @@ Responsibilities (arch §5.5):
 
 Intra-file resolution: a CallSite is `is_resolved=True` iff its `callee_name`
 matches a FunctionDef.name defined in the same file at any scope. Cross-file
-resolution is deferred (Scope Decision #2).
+resolution is deferred (Scope Decision #2). Serves FR-1, FR-5 and PZA-FR-3.
 """
 
 from __future__ import annotations
@@ -100,7 +100,12 @@ def _make_parser() -> Parser:
 
 
 class PythonAdapter:
-    """tree-sitter-python adapter. Stateless; safe to share across calls."""
+    """tree-sitter-python adapter. Stateless; safe to share across calls.
+
+    [inferred] One parser is built in ``__init__`` and reused, because
+    building a tree-sitter parser per file costs more than the parse of
+    a small file. Serves FR-1 and PZA-FR-3.
+    """
 
     language: Language = Language.PYTHON
 
@@ -114,6 +119,11 @@ class PythonAdapter:
         self._parser = _make_parser()
 
     def parse_path(self, path: Path) -> ParseResult:
+        """Read `path` and parse it, turning an ``OSError`` into an ``IO`` error.
+
+        An unreadable file returns an empty result with one error instead of
+        raising, so the run skips it and continues. Serves FR-5 and NFR-10.
+        """
         try:
             source = path.read_bytes()
         except OSError as exc:
@@ -128,6 +138,13 @@ class PythonAdapter:
         return self.parse_source(source, str(path))
 
     def parse_source(self, source: bytes, file_path: str) -> ParseResult:
+        """Parse `source` bytes, keeping partial output when syntax errors exist.
+
+        Syntax errors are collected from the tree rather than raised, and the
+        function, class and call-site walks still run on the recovered tree.
+        ``line_count`` is read from the root node, which tree-sitter always
+        returns. Serves FR-1 and FR-5.
+        """
         tree = self._parser.parse(source)
         errors = tuple(_collect_syntax_errors(tree, source, file_path))
         fn_with_nodes = _collect_functions(tree, source, file_path)

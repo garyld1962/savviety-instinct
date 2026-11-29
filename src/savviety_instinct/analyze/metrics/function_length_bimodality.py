@@ -24,6 +24,8 @@ KNOWN GAPS (metric_version=1.0.0):
 - Small-n bias: Pearson's BC at n<30 tends to undershoot the true asymptotic
   threshold; a bimodal fixture at n=8 may yield BC≈0.4 even when the
   distribution is visually bimodal. Calibration via n≥30 samples is authoritative.
+
+Serves FR-7, FR-8 and NFR-22.
 """
 
 from __future__ import annotations
@@ -64,6 +66,13 @@ def _bimodality_coefficient(samples: Sequence[int]) -> float:
 
 
 class FunctionLengthBimodalityMetric:
+    """Module-scoped bimodality of function lengths.
+
+    Undefined cases (too few functions, all lengths equal) return 0.0
+    with LOW confidence and a note, rather than a fabricated value.
+    Serves FR-7 and NFR-22.
+    """
+
     id: str = "function_length_bimodality"
     version: str = "1.0.0"
     applies_to: frozenset[ArtifactKind] = frozenset({ArtifactKind.MODULE})
@@ -71,6 +80,11 @@ class FunctionLengthBimodalityMetric:
     shape_invariant: bool = True
 
     def compute(self, artifact: Artifact, context: AnalysisContext) -> MetricValue:
+        """Return Pearson's bimodality coefficient over statement counts.
+
+        The all-equal case is checked here, before the helper, so the note
+        can say why the value is 0.0. Serves FR-7.
+        """
         if context.parse_result is None:
             raise ValueError(f"{self.id} requires AnalysisContext.parse_result")
         fns = context.parse_result.functions

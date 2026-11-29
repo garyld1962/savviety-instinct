@@ -10,6 +10,8 @@ Decisions enforced:
 - D5 (extended): corporate scope → llm_backend in {disabled, local, ollama}
   only; anthropic is rejected because it implies outbound API traffic.
 - arch §16.5: unknown keys are rejected (extra="forbid")
+
+Serves FR-24, FR-25, FR-27, NFR-1 and NFR-2.
 """
 
 from __future__ import annotations
@@ -20,6 +22,12 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class Scope(StrEnum):
+    """The repo's declared privacy scope (D8).
+
+    Required with no default, because a silent default would decide
+    the privacy posture for the user. Serves FR-24 and FR-25.
+    """
+
     PERSONAL = "personal"
     CORPORATE = "corporate"
     OPEN_SOURCE = "open-source"
@@ -30,6 +38,10 @@ class AssistLevel(StrEnum):
     to match the Python attribute name. Scope uses a hyphen (``open-source``)
     because the term itself is hyphenated. The inconsistency is intentional —
     do not normalise both to the same style.
+
+    [inferred] All four levels are declared now so a config written for Release 4
+    fails validation with a clear message instead of an unknown-value
+    error. Serves FR-24.
     """
 
     OBSERVE = "observe"
@@ -39,6 +51,13 @@ class AssistLevel(StrEnum):
 
 
 class LlmBackend(StrEnum):
+    """Where a future LLM call would go.
+
+    Declared in the MVP, where only ``DISABLED`` is used, so the
+    corporate guardrail can already reject ``ANTHROPIC`` (D5).
+    Serves NFR-1 and NFR-2.
+    """
+
     DISABLED = "disabled"
     LOCAL = "local"
     OLLAMA = "ollama"
@@ -48,7 +67,11 @@ class LlmBackend(StrEnum):
 class InstinctConfig(BaseModel):
     """Validated Instinct configuration.
 
-    Required fields: `scope`. All others have safe defaults.
+    Required fields: `scope`. All others have safe defaults. [inferred] The
+    model is frozen so the config hashed into ``runs.config_hash`` cannot
+    change during a run, and unknown keys are rejected so a typo is an
+    error rather than an ignored setting (arch §16.5).
+    Serves FR-24, FR-27 and NFR-2.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)

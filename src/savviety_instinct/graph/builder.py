@@ -3,7 +3,7 @@
 Arch §5.3 pipeline stage 3. Intra-file only in Slice 2 (Scope Decision #2).
 Module-level call sites (enclosing_function is None) are ignored: they have no
 caller to attach an edge to and MVP metrics reason about call depth relative to
-function definitions.
+function definitions. Serves NFR-21.
 """
 
 from __future__ import annotations
@@ -13,6 +13,14 @@ from savviety_instinct.parse.types import ParseResult
 
 
 def build_call_graph(parse_result: ParseResult) -> CallGraph:
+    """Return the intra-file call graph for `parse_result`.
+
+    A short name that matches several methods gets an edge to every
+    candidate. [inferred] Over-linking was chosen over dropping the call
+    because a missing edge hides coupling, while an extra edge only
+    overstates it until type-flow resolution narrows the candidates.
+    Serves NFR-21.
+    """
     g = CallGraph()
     for fn in parse_result.functions:
         g.add_function(
