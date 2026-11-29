@@ -1,12 +1,15 @@
 """Integration: the pipeline scores TypeScript with every metric and leaves Python alone.
 
-Three claims are checked end to end through :func:`run_pipeline`. First,
+Four claims are checked end to end through :func:`run_pipeline`. First,
 TypeScript fixtures yield a value from each of the nine registered
 metrics, so no metric silently skips the new language. Second, the TSX
 fixture parses with no syntax error, which proves ``.tsx`` routes to the
 TSX grammar rather than the plain TypeScript one that rejects JSX.
 Third, every Python fixture still produces the values it produced on
-``master`` before the TypeScript work began.
+``master`` before the TypeScript work began. Fourth, each function in
+``flow.ts`` and ``nesting.ts`` yields exact structural metric values,
+because a metric id appearing says nothing about whether the adapter
+built the control-flow tree with the right shape.
 
 The Python baseline is held as one SHA-256 digest and row count per
 fixture file rather than every value, because the full list runs to
@@ -14,6 +17,8 @@ about a thousand rows. A per-file digest still names the file that
 changed. The digests were computed on ``master`` at 78edbdd with the
 same canonical form as :func:`_digest_rows`; if one changes, re-run that function
 on ``master`` and on the branch and diff the rows to find the value.
+Only the files in that table are compared, so a Python fixture added
+after ``master`` neither fails the test nor needs a non-``master`` digest.
 Serves PZA-FR-3, PZA-FR-5 and PZA-FR-6.
 """
 
@@ -21,6 +26,8 @@ from __future__ import annotations
 
 import hashlib
 from pathlib import Path
+
+import pytest
 
 from savviety_instinct.analyze import METRICS_REGISTRY
 from savviety_instinct.analyze.pipeline import run_pipeline
@@ -138,6 +145,90 @@ MASTER_PYTHON_DIGESTS: dict[str, tuple[int, str]] = {
 
 ``syntax_error.py`` is absent because the pipeline skips it on both sides."""
 
+STRUCTURAL_METRIC_IDS = (
+    "cognitive_complexity",
+    "cyclomatic_complexity",
+    "npath",
+    "max_nesting_depth",
+)
+"""The four metrics pinned per function, in the column order of :data:`TS_STRUCTURAL_VALUES`.
+
+These are the metrics whose value depends on the shape of the
+control-flow tree, which is what the TypeScript adapter can get wrong."""
+
+TS_STRUCTURAL_VALUES: dict[tuple[str, str], tuple[int, int, int, int]] = {
+    # if / else if / else, emitted as flat siblings [if, elif, else].
+    # cognitive:  if +1, else if +1, else +1 = 3 (Sonar agrees).
+    # cyclomatic: if, else if = 2 decisions, + 1 = 3.
+    # npath:      1 (condition) + 1 (if body) + (1 + 1) (else if) + 1 (else) = 5.
+    # nesting:    one block level.
+    ("flow.ts", "branches"): (3, 3, 5, 1),
+    # for, for...of, while, do...while as four siblings; do...while maps to WHILE.
+    # cognitive:  +1 each = 4 (Sonar agrees).
+    # cyclomatic: 4 loops + 1 = 5.
+    # npath:      each loop is 1 + 1 (body) + 1 (skip) = 3; in sequence 3^4 = 81.
+    # nesting:    one block level.
+    ("flow.ts", "loops"): (4, 5, 81, 1),
+    # try / catch, emitted as [try, except].
+    # cognitive:  try +0, catch +1 = 1 (Sonar agrees).
+    # cyclomatic: catch + 1 = 2.
+    # npath:      1 (try body) + 1 (catch body) = 2.
+    # nesting:    one block level.
+    ("flow.ts", "guarded"): (1, 2, 2, 1),
+    # switch with arms `case 1`, `case 2`, `default`: [match, case, case, case].
+    # cognitive:  the switch +1, arms +0 = 1 (Sonar agrees).
+    # cyclomatic: 3 CASE arms + 1 = 4. `default` maps to CASE by owner decision,
+    #             so it counts here; Sonar would not count it and gives 3.
+    # npath:      MATCH and CASE fall through to the metric's fallback of 1.
+    # nesting:    MATCH and CASE are not block kinds in max_nesting_depth, so 0.
+    ("flow.ts", "pick"): (1, 4, 1, 0),
+    # Two sequential ternaries and one boolean expression:
+    # [ternary, ternary, boolean_sequence].
+    # cognitive:  +1 +1 +1 = 3. The engine counts the whole `??`/`&&`/`||`
+    #             expression as one group; Sonar counts each run of like
+    #             operators.
+    # cyclomatic: 3 decisions + 1 = 4.
+    # npath:      3 * 3 * 2 = 18.
+    # nesting:    expression-level nodes add no depth, so 0.
+    ("flow.ts", "pickValue"): (3, 4, 18, 0),
+    # switch whose first arm holds an `if` and whose second holds a switch:
+    # [match, case[if], case[match, case, case], case].
+    # cognitive:  outer switch +1; `if` in an arm, nesting 1: +2; inner switch
+    #             in an arm, nesting 1: +2; total 5 (Sonar agrees). A CASE that
+    #             did not deepen nesting would give 3.
+    # cyclomatic: 5 CASE arms + 1 `if` = 6 decisions, + 1 = 7.
+    # npath:      top-level MATCH and CASE take the fallback of 1 and their
+    #             children are not walked, so 1.
+    # nesting:    only the `if` is a block kind, so 1.
+    ("nesting.ts", "nestedSwitch"): (5, 7, 1, 1),
+    # `a > 0 ? (b > 0 ? 1 : 2) : 3`, emitted as two sibling TERNARY nodes.
+    # cognitive:  +1 +1 = 2. Sonar gives 3 (outer +1, inner +1 and +1 for
+    #             nesting): the adapter does not hang the inner ternary under
+    #             the outer one, which the milestone review recorded as F-4
+    #             and left unfixed. This row pins today's value, so the fix
+    #             for F-4 must change it to 3.
+    # cyclomatic: 2 decisions + 1 = 3.
+    # npath:      3 * 3 = 9.
+    # nesting:    expression-level nodes add no depth, so 0.
+    ("nesting.ts", "nestedTernary"): (2, 3, 9, 0),
+    # try / catch with an `if` in the catch body: [try, except[if]].
+    # cognitive:  catch +1; `if` at nesting 1: +2; total 3 (Sonar agrees).
+    # cyclomatic: catch, if = 2 decisions, + 1 = 3.
+    # npath:      1 (try body) + catch body, where the `if` is 1 + 1 + 1 = 3;
+    #             total 4.
+    # nesting:    catch is level 1 and the `if` inside it is level 2.
+    ("nesting.ts", "catchWithIf"): (3, 3, 4, 2),
+}
+"""Expected (cognitive, cyclomatic, npath, max nesting) per (fixture file, function).
+
+The values follow the metric engine's own arithmetic, which is Sonar's
+cognitive-complexity rules plus the approximations each metric module
+documents; the comment above each row works the sum and says where it
+departs from Sonar. Exact values are pinned rather than bounds because a
+wrong tree shape (a body hung as a sibling instead of a child) or a
+wrong rule flag changes a value by one or two, which a bound would let
+through."""
+
 
 def _row(root: Path, artifact: Artifact, metric: MetricValue) -> tuple[str, str]:
     """Return (fixture path relative to `root`, canonical text of one metric row).
@@ -199,6 +290,50 @@ def test_tsx_fixture_is_scored_by_the_pipeline() -> None:
     assert summary.files_skipped == 0
 
 
+@pytest.mark.parametrize(
+    ("fixture", "function"),
+    sorted(TS_STRUCTURAL_VALUES),
+    ids=[f"{fixture}::{function}" for fixture, function in sorted(TS_STRUCTURAL_VALUES)],
+)
+def test_typescript_function_has_exact_structural_values(fixture: str, function: str) -> None:
+    """Each fixture function yields the exact values in :data:`TS_STRUCTURAL_VALUES`.
+
+    One case per function, so a failure names the function whose
+    control-flow tree or rule changed.
+    """
+    rows, _ = run_pipeline(TS_FIXTURES / fixture, CONFIG)
+    values = {
+        metric.metric_id: metric.value
+        for artifact, metric in rows
+        if artifact.kind is ArtifactKind.FUNCTION and artifact.name == function
+    }
+    actual = tuple(values[metric_id] for metric_id in STRUCTURAL_METRIC_IDS)
+    assert actual == TS_STRUCTURAL_VALUES[(fixture, function)]
+
+
+def test_structural_table_covers_every_fixture_function() -> None:
+    """Every function in ``flow.ts`` and ``nesting.ts`` has a row in the table.
+
+    Without this, a function added to either fixture would go unpinned
+    and nothing would say so.
+    """
+    for fixture in ("flow.ts", "nesting.ts"):
+        rows, _ = run_pipeline(TS_FIXTURES / fixture, CONFIG)
+        found = {
+            (fixture, artifact.name)
+            for artifact, _ in rows
+            if artifact.kind is ArtifactKind.FUNCTION
+        }
+        pinned = {key for key in TS_STRUCTURAL_VALUES if key[0] == fixture}
+        assert found == pinned
+
+
 def test_python_fixture_values_match_master() -> None:
-    """Adding TypeScript support leaves every Python fixture's metric values unchanged."""
-    assert _digest_rows(PY_FIXTURES) == MASTER_PYTHON_DIGESTS
+    """Adding TypeScript support leaves every Python fixture's metric values unchanged.
+
+    Only the baseline's own files are compared: a fixture added after
+    ``master`` has no ``master`` value to hold it to, and a baseline file
+    that goes missing still fails because its lookup yields ``None``.
+    """
+    actual = _digest_rows(PY_FIXTURES)
+    assert {rel: actual.get(rel) for rel in MASTER_PYTHON_DIGESTS} == MASTER_PYTHON_DIGESTS
