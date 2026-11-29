@@ -551,6 +551,12 @@ def _leading_doc(node: Node, source: bytes) -> str | None:
     (``/**``) or a run of ``//`` line comments counts; a plain ``/* */``
     block does not, because by convention it is a note or a licence
     header. A blank line between comment and declaration detaches it.
+
+    The grammar makes a class member's decorators siblings of its
+    ``method_definition``, not children, so the search starts above the
+    first decorator. Without that step the previous sibling of a
+    decorated method is the decorator, and a documented Angular or
+    NestJS handler would be classed MISSING.
     Serves PZA-FR-7.
     """
     anchor = node
@@ -558,6 +564,8 @@ def _leading_doc(node: Node, source: bytes) -> str | None:
         anchor = anchor.parent
     if anchor.parent is not None and anchor.parent.type == "export_statement":
         anchor = anchor.parent
+    while anchor.prev_sibling is not None and anchor.prev_sibling.type == "decorator":
+        anchor = anchor.prev_sibling
     lines: list[str] = []
     line = anchor.start_point[0]
     prev = anchor.prev_sibling

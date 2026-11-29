@@ -194,6 +194,22 @@ export class Exported {
   field = () => 1;
 
   bare() {}
+
+  /** Fetch network disk retry. */
+  @Get() decoratedInline() {}
+
+  /** Fetch network disk retry. */
+  @Get()
+  @UseGuards(Guard)
+  decoratedAbove() {}
+
+  @Get()
+  decoratedBare() {}
+
+  /** Separated by a blank line, so not attached. */
+
+  @Get()
+  decoratedDetached() {}
 }
 """
 
@@ -214,6 +230,10 @@ def test_typescript_doc_comment_attaches_to_the_declaration_it_precedes(adapter:
         "Exported.method": DocQualityKind.REASONED,
         "Exported.field": DocQualityKind.REASONED,
         "Exported.bare": DocQualityKind.MISSING,
+        "Exported.decoratedInline": DocQualityKind.REASONED,
+        "Exported.decoratedAbove": DocQualityKind.REASONED,
+        "Exported.decoratedBare": DocQualityKind.MISSING,
+        "Exported.decoratedDetached": DocQualityKind.MISSING,
     }
     (cls,) = result.classes
     assert cls.doc_quality is DocQualityKind.REASONED
