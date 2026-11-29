@@ -49,6 +49,34 @@ def test_load_is_cached() -> None:
     assert a is b  # same object returned from lru_cache
 
 
+def test_typescript_rules_cover_every_kind() -> None:
+    rules = load_cognitive_rules(Language.TYPESCRIPT)
+    assert rules.language == Language.TYPESCRIPT
+    assert set(rules.increments) == set(ControlFlowNodeKind)
+
+
+def test_typescript_switch_catch_semantics() -> None:
+    """Sonar: switch +1 nesting, case arms +0, catch +1 nesting, try +0."""
+    inc = load_cognitive_rules(Language.TYPESCRIPT).increments
+    assert (
+        inc[ControlFlowNodeKind.MATCH].base,
+        inc[ControlFlowNodeKind.MATCH].increments_nesting,
+    ) == (1, True)
+    assert inc[ControlFlowNodeKind.CASE].base == 0
+    assert (
+        inc[ControlFlowNodeKind.EXCEPT].base,
+        inc[ControlFlowNodeKind.EXCEPT].increments_nesting,
+    ) == (1, True)
+    assert inc[ControlFlowNodeKind.TRY].base == 0
+
+
+def test_python_table_unchanged() -> None:
+    inc = load_cognitive_rules(Language.PYTHON).increments
+    assert inc[ControlFlowNodeKind.MATCH].base == 0
+    assert inc[ControlFlowNodeKind.CASE].base == 1
+    assert inc[ControlFlowNodeKind.EXCEPT].increments_nesting is False
+
+
 def test_load_unsupported_language_raises() -> None:
     with pytest.raises(ValueError, match="No cognitive rules YAML for"):
         load_cognitive_rules(Language.RUST)
