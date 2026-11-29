@@ -104,6 +104,12 @@ class PythonAdapter:
 
     language: Language = Language.PYTHON
 
+    name: str = "python"
+    """The tree-sitter grammar name. Serves PZA-FR-3."""
+
+    extensions: tuple[str, ...] = (".py",)
+    """File suffixes routed to this adapter by the registry. Serves PZA-FR-3."""
+
     def __init__(self) -> None:
         self._parser = _make_parser()
 

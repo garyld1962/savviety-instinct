@@ -5,7 +5,7 @@ Arch §5.5. Wrap tree-sitter; expose normalized nodes and per-language adapters.
 
 from __future__ import annotations
 
-from savviety_instinct.parse.adapter import LanguageAdapter, get_adapter
+from savviety_instinct.parse.adapter import LanguageAdapter, get_adapter, registered_extensions
 from savviety_instinct.parse.hashing import HASH_ALGORITHM, hash_ast_sexp
 from savviety_instinct.parse.python import PYTHON_ADAPTER
 from savviety_instinct.parse.types import (
@@ -29,4 +29,5 @@ __all__ = [
     "ParseResult",
     "get_adapter",
     "hash_ast_sexp",
+    "registered_extensions",
 ]

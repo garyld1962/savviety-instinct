@@ -6,8 +6,15 @@ from pathlib import Path
 
 import pytest
 
-from savviety_instinct.analyze.pipeline import _is_suppressed, run_pipeline
+from savviety_instinct.analyze.pipeline import (
+    _discover_files,
+    _is_suppressed,
+    build_artifacts,
+    run_pipeline,
+)
 from savviety_instinct.config.models import InstinctConfig
+from savviety_instinct.core.types import ArtifactKind, Language
+from savviety_instinct.parse.adapter import get_adapter
 from tests._helpers import expected_row_count
 
 FIXTURES = Path(__file__).parent / "fixtures" / "python"
@@ -95,3 +102,21 @@ def test_is_suppressed_matches_leading_doublestar_at_root(
     top-level path has none, so the default suppress list was inert for
     `instinct run .` (2026-09-03 review, blocker 3)."""
     assert _is_suppressed(path, [pattern]) is expected
+
+
+def test_discover_files_selects_only_registered_extensions(tmp_path: Path) -> None:
+    (tmp_path / "a.py").write_text("x = 1\n")
+    (tmp_path / "b.rs").write_text("fn main() {}\n")
+    (tmp_path / "notes.txt").write_text("hi\n")
+    assert _discover_files(tmp_path, []) == [tmp_path / "a.py"]
+    assert _discover_files(tmp_path / "b.rs", []) == []
+
+
+def test_build_artifacts_takes_language_from_parse_result() -> None:
+    path = FIXTURES / "metric_fixtures.py"
+    result = get_adapter(path.suffix).parse_path(path)
+    artifacts = build_artifacts(path, result)
+    assert artifacts[0].kind is ArtifactKind.MODULE
+    assert all(a.kind is ArtifactKind.FUNCTION for a in artifacts[1:])
+    assert len(artifacts) == 1 + len(result.functions)
+    assert {a.language for a in artifacts} == {Language.PYTHON}

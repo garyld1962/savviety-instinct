@@ -29,19 +29,20 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from savviety_instinct import __version__
-from savviety_instinct.analyze.pipeline import PipelineSummary, _discover_files
+from savviety_instinct.analyze.pipeline import (
+    PipelineSummary,
+    _discover_files,
+    build_artifacts,
+)
 from savviety_instinct.config.models import InstinctConfig
 from savviety_instinct.core.types import (
     AnalysisContext,
     Artifact,
     ArtifactKind,
-    Language,
     MetricValue,
-    SourceRange,
 )
-from savviety_instinct.parse.hashing import hash_ast_sexp
-from savviety_instinct.parse.python import PYTHON_ADAPTER
-from savviety_instinct.parse.types import FunctionDefNode, ParseResult
+from savviety_instinct.parse.adapter import get_adapter
+from savviety_instinct.parse.types import ParseResult
 from savviety_instinct.storage.fingerprint import derive_repo_fingerprint
 from savviety_instinct.storage.interfaces import (
     FileLocation,
@@ -54,11 +55,6 @@ from savviety_instinct.storage.run_meta import (
     compute_config_hash,
     derive_git_commit_branch,
 )
-
-
-def _module_ast_hash(functions: tuple[FunctionDefNode, ...]) -> str:
-    joined = "|".join(fn.ast_hash for fn in functions)
-    return hash_ast_sexp(joined)
 
 
 def _caller_callee_counts(artifact: Artifact, parse_result: ParseResult) -> tuple[int, int]:
@@ -169,7 +165,7 @@ def run_pipeline_with_persistence(
         try:
             files = _discover_files(path, config.suppress)
             for source_path in files:
-                result = PYTHON_ADAPTER.parse_path(source_path)
+                result = get_adapter(source_path.suffix).parse_path(source_path)
                 if not result.ok:
                     summary.files_skipped += 1
                     err = result.errors[0] if result.errors else None
@@ -180,34 +176,10 @@ def run_pipeline_with_persistence(
                     continue
                 summary.files_parsed += 1
 
-                module_artifact = Artifact(
-                    ast_hash=_module_ast_hash(result.functions),
-                    language=Language.PYTHON,
-                    kind=ArtifactKind.MODULE,
-                    name=str(source_path),
-                    enclosing_scope=None,
-                    source_range=SourceRange(
-                        file_path=str(source_path),
-                        line_start=1,
-                        line_end=max(result.line_count, 1),
-                    ),
-                )
-                function_artifacts: list[Artifact] = []
-                for fn in result.functions:
-                    summary.functions_analyzed += 1
-                    function_artifacts.append(
-                        Artifact(
-                            ast_hash=fn.ast_hash,
-                            language=Language.PYTHON,
-                            kind=ArtifactKind.FUNCTION,
-                            name=fn.name,
-                            enclosing_scope=fn.enclosing_class,
-                            source_range=fn.source_range,
-                        )
-                    )
+                summary.functions_analyzed += len(result.functions)
 
                 ctx = AnalysisContext(parse_result=result)
-                for artifact in [module_artifact, *function_artifacts]:
+                for artifact in build_artifacts(source_path, result):
                     location = _file_location(artifact, result)
                     applicable = [
                         metric for metric in METRICS_REGISTRY if artifact.kind in metric.applies_to
