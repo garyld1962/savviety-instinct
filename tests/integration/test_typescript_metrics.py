@@ -7,7 +7,7 @@ fixture parses with no syntax error, which proves ``.tsx`` routes to the
 TSX grammar rather than the plain TypeScript one that rejects JSX.
 Third, every Python fixture still produces the values it produced on
 ``master`` before the TypeScript work began. Fourth, each function in
-``flow.ts`` and ``nesting.ts`` yields exact structural metric values,
+``flow.ts``, ``nesting.ts`` and ``conditions.ts`` yields exact structural metric values,
 because a metric id appearing says nothing about whether the adapter
 built the control-flow tree with the right shape.
 
@@ -227,6 +227,26 @@ TS_STRUCTURAL_VALUES: dict[tuple[str, str], tuple[int, int, int, int]] = {
     #             sequence 2 * 3 = 6. An unwalked `finally` would give 2.
     # nesting:    one block level.
     ("nesting.ts", "finallyWithIf"): (2, 3, 6, 1),
+    # `if (a && b)`, `while (a || b)` and `switch (a ? 1 : 2)` with two arms.
+    # Each header expression is emitted as a sibling after its statement:
+    # [if, boolean_sequence, while, boolean_sequence, match, ternary, case, case].
+    # cognitive:  if +1, `&&` +1, while +1, `||` +1, switch +1, ternary +1 = 6
+    #             (Sonar agrees). An unwalked header loses 1 per header.
+    # cyclomatic: if, `&&`, while, `||`, ternary, 2 CASE arms = 7 decisions,
+    #             + 1 = 8.
+    # npath:      the `if` is 2 (condition, +1 for the `&&` that follows it)
+    #             + 1 (body) + 1 (no else) = 4; the while is 3; the `||` is not
+    #             next to an `if`, so it stands alone at 2; MATCH and CASE are
+    #             1; the ternary is 3. In sequence 4 * 3 * 2 * 3 = 72.
+    # nesting:    one block level.
+    ("conditions.ts", "headers"): (6, 8, 72, 1),
+    # `return a ?? b ?? c;`: [boolean_sequence], the whole chain as one group.
+    # cognitive:  +1 (Sonar agrees: one run of like operators).
+    # cyclomatic: 1 decision + 1 = 2.
+    # npath:      a standalone boolean sequence is 2.
+    # nesting:    expression-level nodes add no depth, so 0.
+    # If `??` stopped counting as a boolean operator this row would be (0, 1, 1, 0).
+    ("conditions.ts", "nullish"): (1, 2, 2, 0),
 }
 """Expected (cognitive, cyclomatic, npath, max nesting) per (fixture file, function).
 
@@ -321,12 +341,12 @@ def test_typescript_function_has_exact_structural_values(fixture: str, function:
 
 
 def test_structural_table_covers_every_fixture_function() -> None:
-    """Every function in ``flow.ts`` and ``nesting.ts`` has a row in the table.
+    """Every function in ``flow.ts``, ``nesting.ts`` and ``conditions.ts`` has a row in the table.
 
-    Without this, a function added to either fixture would go unpinned
-    and nothing would say so.
+    Without this, a function added to one of these fixtures would go
+    unpinned and nothing would say so.
     """
-    for fixture in ("flow.ts", "nesting.ts"):
+    for fixture in ("flow.ts", "nesting.ts", "conditions.ts"):
         rows, _ = run_pipeline(TS_FIXTURES / fixture, CONFIG)
         found = {
             (fixture, artifact.name)

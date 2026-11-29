@@ -155,6 +155,41 @@ def test_ternary_and_boolean_sequences() -> None:
     assert counts[K.BOOLEAN_SEQUENCE] == 1
 
 
+def test_control_flow_in_statement_headers_is_walked() -> None:
+    """An ``if`` condition, a loop header and a ``switch`` value each yield their node.
+
+    The bodies in ``headers`` hold no control flow, so the two boolean
+    sequences and the ternary can only come from the header walks. Each is
+    a sibling right after the statement that owns it, at that statement's
+    depth, which is the layout the NPATH metric reads an ``if`` condition
+    from. The order is pinned as well as the counts, because a header
+    walked before its statement would keep the counts and break that
+    layout. Serves PZA-FR-5.
+    """
+    fn = next(f for f in _ts("conditions.ts").functions if f.name == "headers")
+    assert [(node.kind, node.nesting_depth) for node in fn.control_flow] == [
+        (K.IF, 0),
+        (K.BOOLEAN_SEQUENCE, 0),
+        (K.WHILE, 0),
+        (K.BOOLEAN_SEQUENCE, 0),
+        (K.MATCH, 0),
+        (K.TERNARY, 0),
+        (K.CASE, 0),
+        (K.CASE, 0),
+    ]
+    assert all(node.children == () for node in fn.control_flow)
+
+
+def test_nullish_chain_alone_is_one_boolean_sequence() -> None:
+    """``a ?? b ?? c`` with no ``&&`` or ``||`` yields exactly one BOOLEAN_SEQUENCE.
+
+    The ``??`` in ``pickValue`` sits under an ``&&`` that forms the sequence
+    by itself, so only a function whose sole boolean is ``??`` shows that
+    the operator counts. Serves PZA-FR-5.
+    """
+    assert _fn_kinds(_ts("conditions.ts"), "nullish") == Counter({K.BOOLEAN_SEQUENCE: 1})
+
+
 def test_delegation_kinds() -> None:
     result = _ts("delegation.ts")
     kinds = {f.name: f.delegation_kind for f in result.functions}
