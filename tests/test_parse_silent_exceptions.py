@@ -89,18 +89,29 @@ LOUD_CASES = [
     pytest.param("python", _py("        value = 0"), id="python-default"),
     pytest.param("python", _py("        errors.append(exc)"), id="python-record"),
     pytest.param("python", _py("        return 0"), id="python-return-value"),
+    pytest.param("python", _py("        handle(exc)"), id="python-plain-call"),
+    pytest.param("python", _py("        return [exc]"), id="python-return-filled-list"),
+    pytest.param("python", _py("        return {'error': exc}"), id="python-return-filled-dict"),
     pytest.param("typescript", _ts("    throw exc;"), id="ts-rethrow"),
     pytest.param("typescript", _ts("    console.error(exc);\n    throw exc;"), id="ts-log-throw"),
     pytest.param("typescript", _ts("    process.exit(1);"), id="ts-exit"),
     pytest.param("typescript", _ts("    value = 0;"), id="ts-default"),
     pytest.param("typescript", _ts("    errors.push(exc);"), id="ts-record"),
     pytest.param("typescript", _ts("    return 0;"), id="ts-return-value"),
+    pytest.param("typescript", _ts("    handle(exc);"), id="ts-plain-call"),
+    pytest.param("typescript", _ts("    return [exc];"), id="ts-return-filled-array"),
+    pytest.param("typescript", _ts("    return { error: exc };"), id="ts-return-filled-object"),
 ]
 
 
 @pytest.mark.parametrize(("language", "source"), LOUD_CASES)
 def test_handler_that_acts_counts_zero(language: str, source: str) -> None:
-    """Handlers that re-raise, throw, exit, assign a default or record count 0."""
+    """Handlers that re-raise, throw, exit, assign a default or record count 0.
+
+    The plain-call and filled-collection cases pin the two edges of the
+    silent rule: only a logging call is silent, not any call, and only an
+    empty collection is an empty return, not any list, dict, array or object.
+    """
     assert _function(_parse(language, source), "f").silent_exception_count == 0
 
 
