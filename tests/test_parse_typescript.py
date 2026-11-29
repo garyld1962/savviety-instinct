@@ -93,6 +93,52 @@ def test_catch_is_except() -> None:
     assert _fn_kinds(_ts("flow.ts"), "guarded") == Counter({K.TRY: 1, K.EXCEPT: 1})
 
 
+def test_finally_block_control_flow_is_walked_as_siblings_of_try() -> None:
+    """An ``if`` inside ``finally`` is found, at the depth of the ``try``.
+
+    ``finally`` has no control-flow kind of its own, so the only evidence
+    that the adapter walks it is the control flow it contains.
+    """
+    fn = next(f for f in _ts("nesting.ts").functions if f.name == "finallyWithIf")
+    assert _kinds(fn.control_flow) == Counter({K.TRY: 1, K.EXCEPT: 1, K.IF: 1})
+    assert [(node.kind, node.nesting_depth) for node in fn.control_flow] == [
+        (K.TRY, 0),
+        (K.EXCEPT, 0),
+        (K.IF, 0),
+    ]
+
+
+def test_deep_expression_does_not_exhaust_the_python_stack() -> None:
+    """A 20,000-term sum parses to one Function with no control flow.
+
+    tree-sitter nests ``a + a + ...`` one level per operator, far past
+    Python's default recursion limit of 1,000, so a recursive control-flow
+    walk raises ``RecursionError`` here. The trailing ``if`` proves the walk
+    still reaches what follows the deep expression.
+    """
+    terms = " + ".join(["a"] * 20_000)
+    source = f"export function deep(a: number): number {{\n  const s = {terms};\n"
+    source += "  if (s) {\n    return s;\n  }\n  return 0;\n}\n"
+    result = TYPESCRIPT_ADAPTER.parse_source(source.encode(), "deep.ts")
+    assert result.ok
+    assert [f.name for f in result.functions] == ["deep"]
+    assert _kinds(result.functions[0].control_flow) == Counter({K.IF: 1})
+
+
+def test_long_else_if_chain_does_not_exhaust_the_python_stack() -> None:
+    """A 5,000-arm ``else if`` chain yields one IF and 4,999 flat ELIF siblings.
+
+    tree-sitter nests each ``else if`` inside the previous one, so a walk
+    that recursed per arm would fail on generated dispatch code.
+    """
+    chain = "if (a === 0) {}" + "".join(f" else if (a === {i}) {{}}" for i in range(1, 5_000))
+    source = f"export function chain(a: number): void {{\n  {chain}\n}}\n"
+    result = TYPESCRIPT_ADAPTER.parse_source(source.encode(), "chain.ts")
+    assert result.ok
+    control_flow = result.functions[0].control_flow
+    assert Counter(node.kind for node in control_flow) == Counter({K.IF: 1, K.ELIF: 4_999})
+
+
 def test_switch_is_match_and_each_arm_is_case() -> None:
     assert _fn_kinds(_ts("flow.ts"), "pick") == Counter({K.MATCH: 1, K.CASE: 3})
 

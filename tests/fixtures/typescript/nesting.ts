@@ -31,3 +31,17 @@ export function catchWithIf(path: string): string {
     return "";
   }
 }
+
+export function finallyWithIf(path: string): string {
+  let result = "";
+  try {
+    result = path;
+  } catch (e) {
+    result = "failed";
+  } finally {
+    if (result) {
+      result = result.trim();
+    }
+  }
+  return result;
+}

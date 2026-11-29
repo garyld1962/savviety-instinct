@@ -25,6 +25,8 @@ PZA-FR-5, PZA-FR-6 and PZA-FR-7.
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
+from enum import Enum, auto
 from pathlib import Path
 
 import tree_sitter_typescript as tsts
@@ -168,107 +170,177 @@ def _is_nested_boolean(node: Node) -> bool:
     return False
 
 
-def _walk_children(
-    node: Node, file_path: str, depth: int, out: list[ControlFlowNode], skip: Node | None = None
-) -> None:
-    """Walk every child of `node` except `skip`, at the same `depth`."""
-    for child in node.children:
-        if skip is not None and child.id == skip.id:
-            continue
-        _walk_cfns(child, file_path, depth, out)
+@dataclass(eq=False)
+class _PendingCfn:
+    """A control-flow node whose children are still being collected.
+
+    ``ControlFlowNode`` is frozen and holds its children as a tuple, so it
+    cannot be built until every child exists. The iterative walk in
+    :func:`_walk_cfns` therefore records each node in this mutable form
+    first and freezes the whole tree afterwards. ``eq=False`` keeps
+    identity hashing, so an instance can key the freeze step's lookup.
+    Serves PZA-FR-5.
+    """
+
+    kind: ControlFlowNodeKind
+    """The control-flow kind the finished node reports."""
+
+    node: Node
+    """The syntax node the finished node takes its source range from."""
+
+    depth: int
+    """The nesting depth the finished node reports."""
+
+    kids: list[_PendingCfn] = field(default_factory=list)
+    """Control flow nested inside this node, in source order."""
 
 
-def _body_cfns(body: Node | None, file_path: str, depth: int) -> list[ControlFlowNode]:
-    """Collect the control flow nested inside `body` at `depth + 1`."""
-    kids: list[ControlFlowNode] = []
-    if body is not None:
-        _walk_cfns(body, file_path, depth + 1, kids)
-    return kids
+class _Step(Enum):
+    """What :func:`_walk_cfns` does with a syntax node taken off its stack.
+
+    ``ELIF``, ``ELSE`` and ``CASE`` exist because those nodes must be emitted
+    after the control flow of an earlier sibling expression (an ``if``
+    condition, a ``switch`` value), which is itself still on the stack. They
+    are queued behind it as steps rather than emitted at once.
+    """
+
+    WALK = auto()
+    """Dispatch on the node's type; the step every ordinary node gets."""
+
+    ELIF = auto()
+    """The node is the ``if_statement`` of an ``else if``; emit it as ELIF."""
+
+    ELSE = auto()
+    """The node is a plain ``else_clause``; emit ELSE with its body nested."""
+
+    CASE = auto()
+    """The node is a ``case`` or ``default`` arm; emit CASE with its body nested."""
 
 
-def _walk_if(
-    node: Node, file_path: str, depth: int, out: list[ControlFlowNode], *, is_elif: bool
-) -> None:
-    """Emit an IF or ELIF, then its condition, then the rest of the chain.
+#: One unit of work for :func:`_walk_cfns`: the step, the syntax node, the
+#: nesting depth, and the list that receives what the step emits.
+_Task = tuple[_Step, Node, int, list[_PendingCfn]]
+
+
+def _emit(
+    kind: ControlFlowNodeKind, node: Node, depth: int, out: list[_PendingCfn]
+) -> list[_PendingCfn]:
+    """Append a pending node to `out` and return the list its children go in."""
+    pending = _PendingCfn(kind, node, depth)
+    out.append(pending)
+    return pending.kids
+
+
+def _child_tasks(
+    node: Node, depth: int, out: list[_PendingCfn], skip: Node | None = None
+) -> list[_Task]:
+    """Return a WALK task for every child of `node` except `skip`, at the same `depth`."""
+    return [
+        (_Step.WALK, child, depth, out)
+        for child in node.children
+        if skip is None or child.id != skip.id
+    ]
+
+
+def _walk_if(node: Node, depth: int, out: list[_PendingCfn], *, is_elif: bool) -> list[_Task]:
+    """Emit an IF or ELIF, then queue its body, its condition and the rest of the chain.
 
     tree-sitter nests ``else if`` as an ``else_clause`` holding an
     ``if_statement``. The adapter flattens that to ELIF and ELSE siblings at
     the same depth, the layout the Python adapter produces, so the cognitive
-    rule table treats both languages alike.
+    rule table treats both languages alike. The next link is queued, not
+    called, so a long ``else if`` chain costs no Python stack.
     """
-    consequence = node.child_by_field_name("consequence")
     kind = ControlFlowNodeKind.ELIF if is_elif else ControlFlowNodeKind.IF
-    out.append(_cfn(kind, node, file_path, depth, _body_cfns(consequence, file_path, depth)))
+    kids = _emit(kind, node, depth, out)
+    tasks: list[_Task] = []
+    consequence = node.child_by_field_name("consequence")
+    if consequence is not None:
+        tasks.append((_Step.WALK, consequence, depth + 1, kids))
     condition = node.child_by_field_name("condition")
     if condition is not None:
-        _walk_cfns(condition, file_path, depth, out)
+        tasks.append((_Step.WALK, condition, depth, out))
     alternative = node.child_by_field_name("alternative")
     if alternative is None:
-        return
+        return tasks
     inner = next((c for c in alternative.children if c.is_named), None)
     if inner is not None and inner.type == "if_statement":
-        _walk_if(inner, file_path, depth, out, is_elif=True)
-        return
-    out.append(
-        _cfn(
-            ControlFlowNodeKind.ELSE,
-            alternative,
-            file_path,
-            depth,
-            _body_cfns(inner, file_path, depth),
-        )
-    )
+        tasks.append((_Step.ELIF, inner, depth, out))
+    else:
+        tasks.append((_Step.ELSE, alternative, depth, out))
+    return tasks
 
 
-def _walk_switch(node: Node, file_path: str, depth: int, out: list[ControlFlowNode]) -> None:
-    """Emit a MATCH marker, then one CASE sibling per ``case`` or ``default`` arm.
+def _walk_else(node: Node, depth: int, out: list[_PendingCfn]) -> list[_Task]:
+    """Emit ELSE for a plain ``else_clause`` and queue its body one level down."""
+    kids = _emit(ControlFlowNodeKind.ELSE, node, depth, out)
+    inner = next((c for c in node.children if c.is_named), None)
+    return [] if inner is None else [(_Step.WALK, inner, depth + 1, kids)]
+
+
+def _walk_switch(node: Node, depth: int, out: list[_PendingCfn]) -> list[_Task]:
+    """Emit a MATCH marker, then queue the switch value and one CASE step per arm.
 
     MATCH carries no children, as in the Python adapter, so arms are
     parallel siblings and their bodies nest one level down.
     """
-    out.append(_cfn(ControlFlowNodeKind.MATCH, node, file_path, depth))
+    _emit(ControlFlowNodeKind.MATCH, node, depth, out)
+    tasks: list[_Task] = []
     value = node.child_by_field_name("value")
     if value is not None:
-        _walk_cfns(value, file_path, depth, out)
+        tasks.append((_Step.WALK, value, depth, out))
     body = node.child_by_field_name("body")
-    if body is None:
-        return
-    for arm in body.children:
-        if arm.type not in ("switch_case", "switch_default"):
-            continue
-        arm_value = arm.child_by_field_name("value")
-        kids: list[ControlFlowNode] = []
-        _walk_children(arm, file_path, depth + 1, kids, skip=arm_value)
-        out.append(_cfn(ControlFlowNodeKind.CASE, arm, file_path, depth, kids))
-        if arm_value is not None:
-            _walk_cfns(arm_value, file_path, depth, out)
+    if body is not None:
+        tasks.extend(
+            (_Step.CASE, arm, depth, out)
+            for arm in body.children
+            if arm.type in ("switch_case", "switch_default")
+        )
+    return tasks
 
 
-def _walk_try(node: Node, file_path: str, depth: int, out: list[ControlFlowNode]) -> None:
-    """Emit TRY, then an EXCEPT sibling for the ``catch`` clause, then ``finally``."""
+def _walk_case(arm: Node, depth: int, out: list[_PendingCfn]) -> list[_Task]:
+    """Emit CASE for one arm; its body nests under it, its value stays a sibling.
+
+    The arm's value expression (``case a || b:``) is evaluated to choose the
+    arm, not inside it, so its control flow is emitted after the CASE at the
+    switch's own depth.
+    """
+    kids = _emit(ControlFlowNodeKind.CASE, arm, depth, out)
+    arm_value = arm.child_by_field_name("value")
+    tasks = _child_tasks(arm, depth + 1, kids, skip=arm_value)
+    if arm_value is not None:
+        tasks.append((_Step.WALK, arm_value, depth, out))
+    return tasks
+
+
+def _walk_try(node: Node, depth: int, out: list[_PendingCfn]) -> list[_Task]:
+    """Emit TRY, then an EXCEPT sibling for the ``catch`` clause, then queue ``finally``.
+
+    The ``finally`` block gets no node of its own, because
+    ``ControlFlowNodeKind`` has none for it and it is not a branch: it always
+    runs. Its contents are walked at the depth of the ``try``, so an ``if``
+    inside ``finally`` is a sibling of TRY and EXCEPT.
+    """
+    tasks: list[_Task] = []
+    try_kids = _emit(ControlFlowNodeKind.TRY, node, depth, out)
     body = node.child_by_field_name("body")
-    out.append(
-        _cfn(ControlFlowNodeKind.TRY, node, file_path, depth, _body_cfns(body, file_path, depth))
-    )
+    if body is not None:
+        tasks.append((_Step.WALK, body, depth + 1, try_kids))
     handler = node.child_by_field_name("handler")
     if handler is not None:
+        handler_kids = _emit(ControlFlowNodeKind.EXCEPT, handler, depth, out)
         handler_body = handler.child_by_field_name("body")
-        out.append(
-            _cfn(
-                ControlFlowNodeKind.EXCEPT,
-                handler,
-                file_path,
-                depth,
-                _body_cfns(handler_body, file_path, depth),
-            )
-        )
+        if handler_body is not None:
+            tasks.append((_Step.WALK, handler_body, depth + 1, handler_kids))
     finalizer = node.child_by_field_name("finalizer")
     if finalizer is not None:
-        _walk_cfns(finalizer, file_path, depth, out)
+        tasks.append((_Step.WALK, finalizer, depth, out))
+    return tasks
 
 
-def _walk_cfns(node: Node, file_path: str, depth: int, out: list[ControlFlowNode]) -> None:
-    """Collect control-flow nodes under `node` into `out`.
+def _walk_node(node: Node, depth: int, out: list[_PendingCfn]) -> list[_Task]:
+    """Emit what `node` itself contributes and return the tasks for what is under it.
 
     Nested function values are walked like any other node, at the same
     depth, so an anonymous callback's branches count toward the enclosing
@@ -279,26 +351,76 @@ def _walk_cfns(node: Node, file_path: str, depth: int, out: list[ControlFlowNode
     """
     node_type = node.type
     if node_type == "if_statement":
-        _walk_if(node, file_path, depth, out, is_elif=False)
-    elif node_type in _LOOP_KINDS:
+        return _walk_if(node, depth, out, is_elif=False)
+    if node_type in _LOOP_KINDS:
         body = node.child_by_field_name("body")
-        out.append(
-            _cfn(_LOOP_KINDS[node_type], node, file_path, depth, _body_cfns(body, file_path, depth))
+        kids = _emit(_LOOP_KINDS[node_type], node, depth, out)
+        tasks: list[_Task] = [] if body is None else [(_Step.WALK, body, depth + 1, kids)]
+        return tasks + _child_tasks(node, depth, out, skip=body)
+    if node_type == "try_statement":
+        return _walk_try(node, depth, out)
+    if node_type == "switch_statement":
+        return _walk_switch(node, depth, out)
+    if node_type == "ternary_expression":
+        _emit(ControlFlowNodeKind.TERNARY, node, depth, out)
+    elif _is_boolean_operator(node) and not _is_nested_boolean(node):
+        _emit(ControlFlowNodeKind.BOOLEAN_SEQUENCE, node, depth, out)
+    return _child_tasks(node, depth, out)
+
+
+def _freeze(top: list[_PendingCfn], file_path: str) -> list[ControlFlowNode]:
+    """Turn the pending tree under `top` into immutable ``ControlFlowNode`` values.
+
+    Parents are listed before their children and then built in reverse, so
+    every child is frozen before the parent that holds it, without recursion.
+    """
+    order: list[_PendingCfn] = []
+    stack = list(top)
+    while stack:
+        pending = stack.pop()
+        order.append(pending)
+        stack.extend(pending.kids)
+    built: dict[_PendingCfn, ControlFlowNode] = {}
+    for pending in reversed(order):
+        built[pending] = _cfn(
+            pending.kind,
+            pending.node,
+            file_path,
+            pending.depth,
+            [built[kid] for kid in pending.kids],
         )
-        _walk_children(node, file_path, depth, out, skip=body)
-    elif node_type == "try_statement":
-        _walk_try(node, file_path, depth, out)
-    elif node_type == "switch_statement":
-        _walk_switch(node, file_path, depth, out)
-    elif node_type == "ternary_expression":
-        out.append(_cfn(ControlFlowNodeKind.TERNARY, node, file_path, depth))
-        _walk_children(node, file_path, depth, out)
-    elif _is_boolean_operator(node):
-        if not _is_nested_boolean(node):
-            out.append(_cfn(ControlFlowNodeKind.BOOLEAN_SEQUENCE, node, file_path, depth))
-        _walk_children(node, file_path, depth, out)
-    else:
-        _walk_children(node, file_path, depth, out)
+    return [built[pending] for pending in top]
+
+
+def _walk_cfns(node: Node, file_path: str, depth: int, out: list[ControlFlowNode]) -> None:
+    """Collect control-flow nodes under `node` into `out`, in source order.
+
+    The walk uses an explicit stack, as :func:`_count_statements` and
+    :func:`_collect_identifiers` do, and not recursion. A recursive walk
+    spends Python stack frames on every syntax level, so one generated or
+    minified file with a long ``a + b + c + ...`` expression raised
+    ``RecursionError`` and aborted the whole scan. Catching that error per
+    file was the alternative; it was rejected because it drops a file the
+    parser read without trouble.
+
+    Each task's follow-up tasks are pushed in reverse, so they pop in source
+    order and each output list receives its nodes in the order the recursive
+    walk produced them. Serves PZA-FR-4 and PZA-FR-5.
+    """
+    top: list[_PendingCfn] = []
+    stack: list[_Task] = [(_Step.WALK, node, depth, top)]
+    while stack:
+        step, current, current_depth, target = stack.pop()
+        if step is _Step.WALK:
+            tasks = _walk_node(current, current_depth, target)
+        elif step is _Step.ELIF:
+            tasks = _walk_if(current, current_depth, target, is_elif=True)
+        elif step is _Step.ELSE:
+            tasks = _walk_else(current, current_depth, target)
+        else:
+            tasks = _walk_case(current, current_depth, target)
+        stack.extend(reversed(tasks))
+    out.extend(_freeze(top, file_path))
 
 
 def _count_statements(body: Node) -> int:

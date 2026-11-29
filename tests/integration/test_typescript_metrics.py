@@ -218,6 +218,15 @@ TS_STRUCTURAL_VALUES: dict[tuple[str, str], tuple[int, int, int, int]] = {
     #             total 4.
     # nesting:    catch is level 1 and the `if` inside it is level 2.
     ("nesting.ts", "catchWithIf"): (3, 3, 4, 2),
+    # try / catch / finally with an `if` in the finally block: [try, except, if].
+    # `finally` has no kind of its own; its contents are siblings of the try.
+    # cognitive:  catch +1; `if` at nesting 0: +1; total 2 (Sonar agrees:
+    #             `finally` adds no nesting).
+    # cyclomatic: catch, if = 2 decisions, + 1 = 3.
+    # npath:      try / catch is 1 + 1 = 2; the `if` is 1 + 1 + 1 = 3; in
+    #             sequence 2 * 3 = 6. An unwalked `finally` would give 2.
+    # nesting:    one block level.
+    ("nesting.ts", "finallyWithIf"): (2, 3, 6, 1),
 }
 """Expected (cognitive, cyclomatic, npath, max nesting) per (fixture file, function).
 
