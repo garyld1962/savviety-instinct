@@ -91,9 +91,18 @@ GITIGNORE_ENTRIES: tuple[str, ...] = (
 )
 
 
+def _read_or_empty(path: Path) -> str:
+    """Return the text of `path`, or ``""`` when it does not exist yet.
+
+    A missing ``.gitignore`` is the normal state of a fresh project, so it
+    reads as empty rather than as an error.
+    """
+    return path.read_text() if path.exists() else ""
+
+
 def _ensure_gitignore_entries(gitignore_path: Path, entries: tuple[str, ...]) -> None:
     """Append each entry to .gitignore if not already present. Creates file if missing."""
-    existing = gitignore_path.read_text() if gitignore_path.exists() else ""
+    existing = _read_or_empty(gitignore_path)
     existing_lines = {line.strip() for line in existing.splitlines()}
     missing = [e for e in entries if e not in existing_lines]
     if not missing:

@@ -12,6 +12,20 @@ from savviety_instinct.graph.types import CallGraph
 from savviety_instinct.parse.types import ParseResult
 
 
+def _name_index(parse_result: ParseResult) -> dict[str, list[str]]:
+    """Map each Function's short and qualified name to the qualified names it may mean.
+
+    Indexing the short name lets ``self.do_work()`` (bare ``do_work``)
+    resolve to ``Worker.do_work``; indexing the qualified name lets a call
+    already written in full resolve to itself. Serves NFR-21.
+    """
+    index: dict[str, list[str]] = {}
+    for fn in parse_result.functions:
+        index.setdefault(fn.name, []).append(fn.qualified_name)
+        index.setdefault(fn.qualified_name, []).append(fn.qualified_name)
+    return index
+
+
 def build_call_graph(parse_result: ParseResult) -> CallGraph:
     """Return the intra-file call graph for `parse_result`.
 
@@ -29,13 +43,7 @@ def build_call_graph(parse_result: ParseResult) -> CallGraph:
             file_path=parse_result.file_path,
         )
 
-    # Index short-name → qualified so `self.do_work()` (bare `do_work`) resolves
-    # to `Worker.do_work` when the class is unambiguous within the file.
-    name_to_qualified: dict[str, list[str]] = {}
-    for fn in parse_result.functions:
-        name_to_qualified.setdefault(fn.name, []).append(fn.qualified_name)
-        name_to_qualified.setdefault(fn.qualified_name, []).append(fn.qualified_name)
-
+    name_to_qualified = _name_index(parse_result)
     for call in parse_result.call_sites:
         if call.enclosing_function is None:
             # Module-level call: no caller node to attach an edge to.

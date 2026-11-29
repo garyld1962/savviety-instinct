@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import math
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from fractions import Fraction
@@ -381,8 +381,36 @@ def compute(
     """
     results = list(parse_results)
     by_function, by_file = _index_metrics(metrics)
-    clones = _clone_hashes(results)
+    scored = _score_functions(results, by_function, _clone_hashes(results))
+    classes = _eligible_classes(results)
+    files = [r for r in results if r.functions]
+    counts = _sub_score_counts(scored, classes, files, by_file)
 
+    index = index_from_sub_scores(counts) if scored else None
+    return ZombieReport(
+        tool_version=tool_version,
+        scan_root=scan_root,
+        languages=_report_languages(results, languages),
+        zombie_index=index,
+        band=band_for(index) if index is not None else None,
+        sub_scores=_sub_scores(counts),
+        hotspots=_rank_hotspots(scored, classes, top),
+        files_scanned=len(results),
+        files_with_errors=sum(1 for r in results if r.errors),
+        functions_scored=len(scored),
+    )
+
+
+def _score_functions(
+    results: Sequence[ParseResult],
+    by_function: Mapping[tuple[str, int, int, str, str | None], Mapping[str, MetricValue]],
+    clones: frozenset[tuple[Language, str]],
+) -> list[_ScoredFunction]:
+    """Score every Function in `results` against its own metric rows.
+
+    A Function with no rows gets an empty mapping, which
+    :func:`_score_function` reads as nothing tripped.
+    """
     scored: list[_ScoredFunction] = []
     for r in results:
         for fn in r.functions:
@@ -391,32 +419,36 @@ def compute(
                 rng.file_path, rng.line_start, rng.line_end, fn.name, fn.enclosing_class
             )
             scored.append(_score_function(fn, r.language, by_function.get(key, {}), clones))
-    classes: list[tuple[ParseResult, ClassDefNode]] = [
+    return scored
+
+
+def _eligible_classes(results: Sequence[ParseResult]) -> list[tuple[ParseResult, ClassDefNode]]:
+    """Return each Class with enough methods to owe a doc, beside its parse result.
+
+    The parse result rides along because a Hotspot needs the Class's language.
+    """
+    return [
         (r, c)
         for r in results
         for c in r.classes
         if len(c.method_qualified_names) >= UNDOCUMENTED_MIN_METHODS
     ]
-    files = [r for r in results if r.functions]
 
-    counts = [
-        (
-            sum(1 for s in scored if "swallowed" in s.signals),
-            sum(1 for s in scored if s.fn.statement_count >= SWALLOWED_MIN_STATEMENTS),
-        ),
-        (sum(1 for s in scored if "black_hole" in s.signals), len(scored)),
-        (
-            sum(1 for s in scored if "clone" in s.signals),
-            sum(1 for s in scored if s.fn.statement_count >= CLONE_MIN_STATEMENTS),
-        ),
-        (
-            sum(1 for s in scored if "undocumented" in s.signals)
-            + sum(1 for _, c in classes if c.doc_quality in _UNEXPLAINED),
-            sum(1 for s in scored if s.cognitive >= UNDOCUMENTED_MIN_COGNITIVE) + len(classes),
-        ),
-        (sum(1 for r in files if _file_trips(by_file.get(r.file_path, {}))), len(files)),
-    ]
-    sub_scores = tuple(
+
+def _report_languages(
+    results: Sequence[ParseResult], languages: Iterable[Language] | None
+) -> tuple[Language, ...]:
+    """Return `languages`, or those present in `results` when it is None, sorted by value.
+
+    Sorting makes the report's language list independent of input order.
+    """
+    present = languages if languages is not None else (r.language for r in results)
+    return tuple(sorted(set(present), key=lambda lang: lang.value))
+
+
+def _sub_scores(counts: Sequence[tuple[int, int]]) -> tuple[SubScore, ...]:
+    """Build the five SubScore rows from ``(tripped, eligible)`` pairs in sub-score order."""
+    return tuple(
         SubScore(
             name=name,
             weight=WEIGHTS[name],
@@ -427,6 +459,60 @@ def compute(
         for name, (tripped, eligible) in zip(SUB_SCORE_NAMES, counts, strict=True)
     )
 
+
+def _count[T](items: Iterable[T], keep: Callable[[T], bool]) -> int:
+    """Return how many of `items` satisfy `keep`.
+
+    One counting helper keeps :func:`_sub_score_counts` a table of rules
+    instead of a run of separate filtered sums.
+    """
+    return sum(1 for item in items if keep(item))
+
+
+def _sub_score_counts(
+    scored: Sequence[_ScoredFunction],
+    classes: Sequence[tuple[ParseResult, ClassDefNode]],
+    files: Sequence[ParseResult],
+    by_file: Mapping[str, Mapping[str, MetricValue]],
+) -> list[tuple[int, int]]:
+    """Return ``(tripped, eligible)`` for each sub-score, in :data:`SUB_SCORE_NAMES` order.
+
+    `classes` holds only Classes with enough methods to be eligible, and
+    `files` only files with at least one Function, so each pair here is
+    a plain count of what the PZA-FR-8 table says to count. A Function
+    lists each signal at most once, so a tally of signals is a count of
+    Functions.
+    """
+    signals = Counter(signal for s in scored for signal in s.signals)
+    return [
+        (
+            signals["swallowed"],
+            _count(scored, lambda s: s.fn.statement_count >= SWALLOWED_MIN_STATEMENTS),
+        ),
+        (signals["black_hole"], len(scored)),
+        (
+            signals["clone"],
+            _count(scored, lambda s: s.fn.statement_count >= CLONE_MIN_STATEMENTS),
+        ),
+        (
+            signals["undocumented"]
+            + _count(classes, lambda pair: pair[1].doc_quality in _UNEXPLAINED),
+            _count(scored, lambda s: s.cognitive >= UNDOCUMENTED_MIN_COGNITIVE) + len(classes),
+        ),
+        (_count(files, lambda r: _file_trips(by_file.get(r.file_path, {}))), len(files)),
+    ]
+
+
+def _rank_hotspots(
+    scored: Sequence[_ScoredFunction],
+    classes: Sequence[tuple[ParseResult, ClassDefNode]],
+    top: int,
+) -> tuple[Hotspot, ...]:
+    """Return the first `top` hotspots on the total ranking key :func:`compute` documents.
+
+    Each candidate is paired with its cognitive complexity (0 for a Class)
+    only for the sort, so a Hotspot carries no ranking-only field.
+    """
     ranked: list[tuple[float, Hotspot]] = [
         (
             s.cognitive,
@@ -467,18 +553,4 @@ def compute(
             pair[1].kind.value,
         )
     )
-
-    index = index_from_sub_scores(counts) if scored else None
-    present = languages if languages is not None else (r.language for r in results)
-    return ZombieReport(
-        tool_version=tool_version,
-        scan_root=scan_root,
-        languages=tuple(sorted(set(present), key=lambda lang: lang.value)),
-        zombie_index=index,
-        band=band_for(index) if index is not None else None,
-        sub_scores=sub_scores,
-        hotspots=tuple(h for _, h in ranked[: max(top, 0)]),
-        files_scanned=len(results),
-        files_with_errors=sum(1 for r in results if r.errors),
-        functions_scored=len(scored),
-    )
+    return tuple(h for _, h in ranked[: max(top, 0)])

@@ -57,37 +57,54 @@ def run_pipeline(
 
     summary = PipelineSummary()
     files = _discover_files(path, config.suppress)
+    return _iter_metrics(files, summary), summary
 
-    def _iter() -> Iterator[tuple[Artifact, MetricValue]]:
-        # Lazy import: analyze/__init__.py imports this module at load, so a
-        # module-level import would form analyze → pipeline → analyze.
-        # NOTE: kept inside _iter (not at run_pipeline top) so tests that
-        # monkeypatch analyze.METRICS_REGISTRY see the patched value — do not
-        # "clean up" to a top-level import without providing another test seam.
-        from savviety_instinct.analyze import METRICS_REGISTRY
 
-        for source_path in files:
-            result = get_adapter(source_path.suffix).parse_path(source_path)
-            if not result.ok:
-                summary.files_skipped += 1
-                err = result.errors[0] if result.errors else None
-                print(
-                    f"[parse-error] {source_path}: {err.message if err else 'unknown'}",
-                    file=sys.stderr,
-                )
-                continue
-            summary.files_parsed += 1
-            ctx = AnalysisContext(parse_result=result)
-            summary.functions_analyzed += len(result.functions)
+def _iter_metrics(
+    files: list[Path], summary: PipelineSummary
+) -> Iterator[tuple[Artifact, MetricValue]]:
+    """Parse each of `files` and yield every applicable metric, updating `summary`.
 
-            # Dispatch: module first for deterministic ordering, then functions.
-            # Apply applies_to filter so each metric only fires on its intended kinds.
-            for artifact in build_artifacts(source_path, result):
-                for metric in METRICS_REGISTRY:
-                    if artifact.kind in metric.applies_to:
-                        yield artifact, metric.compute(artifact, ctx)
+    A generator at module level rather than a closure inside
+    :func:`run_pipeline`, so the validation that must run eagerly and the
+    work that must run lazily are separate functions. A file that fails to
+    parse is counted as skipped and reported on stderr. Serves FR-7 and FR-9.
+    """
+    # Lazy import: analyze/__init__.py imports this module at load, so a
+    # module-level import would form analyze → pipeline → analyze.
+    # NOTE: kept inside the generator (not at module top) so tests that
+    # monkeypatch analyze.METRICS_REGISTRY see the patched value — do not
+    # "clean up" to a top-level import without providing another test seam.
+    from savviety_instinct.analyze import METRICS_REGISTRY
 
-    return _iter(), summary
+    for source_path in files:
+        result = get_adapter(source_path.suffix).parse_path(source_path)
+        if not result.ok:
+            summary.files_skipped += 1
+            _report_parse_error(source_path, result)
+            continue
+        summary.files_parsed += 1
+        ctx = AnalysisContext(parse_result=result)
+        summary.functions_analyzed += len(result.functions)
+
+        # Dispatch: module first for deterministic ordering, then functions.
+        # Apply applies_to filter so each metric only fires on its intended kinds.
+        for artifact in build_artifacts(source_path, result):
+            for metric in METRICS_REGISTRY:
+                if artifact.kind in metric.applies_to:
+                    yield artifact, metric.compute(artifact, ctx)
+
+
+def _report_parse_error(source_path: Path, result: ParseResult) -> None:
+    """Print the first parse error of `result` on stderr, or ``unknown`` when there is none.
+
+    Stderr keeps the note out of report output that a caller may pipe.
+    """
+    err = result.errors[0] if result.errors else None
+    print(
+        f"[parse-error] {source_path}: {err.message if err else 'unknown'}",
+        file=sys.stderr,
+    )
 
 
 def _discover_files(path: Path, suppress: list[str]) -> list[Path]:

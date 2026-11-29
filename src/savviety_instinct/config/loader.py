@@ -69,6 +69,20 @@ def load_config(path: Path) -> InstinctConfig:
     empty mapping, which then fails on the missing ``scope`` rather than
     on a type error. Serves FR-24 and FR-25.
     """
+    data = _read_mapping(path)
+    try:
+        return InstinctConfig.model_validate(data)
+    except ValidationError as e:
+        raise ConfigFileError(f"Invalid config in {path}:\n{e}") from e
+
+
+def _read_mapping(path: Path) -> dict[str, Any]:
+    """Read `path` as a YAML mapping, raising ``ConfigFileError`` on any failure.
+
+    Kept apart from :func:`load_config` so file and YAML failures are
+    settled before schema validation starts, and each step stays small
+    enough to review on its own. Serves FR-24 and FR-25.
+    """
     if not path.exists():
         raise ConfigFileError(f"Config file not found: {path}")
     try:
@@ -85,10 +99,7 @@ def load_config(path: Path) -> InstinctConfig:
         raise ConfigFileError(
             f"Config root must be a mapping in {path}; got {type(data).__name__}."
         )
-    try:
-        return InstinctConfig.model_validate(data)
-    except ValidationError as e:
-        raise ConfigFileError(f"Invalid config in {path}:\n{e}") from e
+    return data
 
 
 def save_config(config: InstinctConfig, path: Path) -> None:

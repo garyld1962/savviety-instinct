@@ -25,6 +25,7 @@ PZA-FR-5, PZA-FR-6 and PZA-FR-7.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum, auto
 from pathlib import Path
@@ -34,6 +35,7 @@ from tree_sitter import Language as TSLanguage
 from tree_sitter import Node, Parser, Tree
 
 from savviety_instinct.core.types import Language, SourceRange
+from savviety_instinct.parse._read import read_and_parse
 from savviety_instinct.parse.doc_quality import classify_doc_quality
 from savviety_instinct.parse.hashing import hash_ast_sexp
 from savviety_instinct.parse.types import (
@@ -261,14 +263,21 @@ def _walk_if(node: Node, depth: int, out: list[_PendingCfn], *, is_elif: bool) -
     if condition is not None:
         tasks.append((_Step.WALK, condition, depth, out))
     alternative = node.child_by_field_name("alternative")
-    if alternative is None:
-        return tasks
+    if alternative is not None:
+        tasks.append(_alternative_task(alternative, depth, out))
+    return tasks
+
+
+def _alternative_task(alternative: Node, depth: int, out: list[_PendingCfn]) -> _Task:
+    """Queue an ``else_clause`` as ELIF when it only wraps an ``if``, else as ELSE.
+
+    This is the step that flattens ``else if`` into the Python adapter's
+    ELIF layout.
+    """
     inner = next((c for c in alternative.children if c.is_named), None)
     if inner is not None and inner.type == "if_statement":
-        tasks.append((_Step.ELIF, inner, depth, out))
-    else:
-        tasks.append((_Step.ELSE, alternative, depth, out))
-    return tasks
+        return (_Step.ELIF, inner, depth, out)
+    return (_Step.ELSE, alternative, depth, out)
 
 
 def _walk_else(node: Node, depth: int, out: list[_PendingCfn]) -> list[_Task]:
@@ -339,6 +348,34 @@ def _walk_try(node: Node, depth: int, out: list[_PendingCfn]) -> list[_Task]:
     return tasks
 
 
+def _walk_loop(node: Node, depth: int, out: list[_PendingCfn]) -> list[_Task]:
+    """Emit FOR or WHILE; queue its body one level down and its header at the loop's depth.
+
+    The header (``for (...)`` or the ``while`` condition) is walked as a
+    sibling, so a ``&&`` in it counts without a nesting penalty.
+    """
+    body = node.child_by_field_name("body")
+    kids = _emit(_LOOP_KINDS[node.type], node, depth, out)
+    tasks: list[_Task] = [] if body is None else [(_Step.WALK, body, depth + 1, kids)]
+    return tasks + _child_tasks(node, depth, out, skip=body)
+
+
+def _walk_plain_if(node: Node, depth: int, out: list[_PendingCfn]) -> list[_Task]:
+    """Walk an ``if_statement`` that heads its chain, so it emits IF and not ELIF."""
+    return _walk_if(node, depth, out, is_elif=False)
+
+
+#: Statement types that own a body, mapped to the walker that emits them.
+#: A lookup rather than one ``if`` per type, so adding a statement kind
+#: adds an entry instead of another branch in :func:`_walk_node`.
+_STATEMENT_WALKERS: dict[str, Callable[[Node, int, list[_PendingCfn]], list[_Task]]] = {
+    "if_statement": _walk_plain_if,
+    **dict.fromkeys(_LOOP_KINDS, _walk_loop),
+    "try_statement": _walk_try,
+    "switch_statement": _walk_switch,
+}
+
+
 def _walk_node(node: Node, depth: int, out: list[_PendingCfn]) -> list[_Task]:
     """Emit what `node` itself contributes and return the tasks for what is under it.
 
@@ -350,17 +387,9 @@ def _walk_node(node: Node, depth: int, out: list[_PendingCfn]) -> list[_Task]:
     a rule to copy.
     """
     node_type = node.type
-    if node_type == "if_statement":
-        return _walk_if(node, depth, out, is_elif=False)
-    if node_type in _LOOP_KINDS:
-        body = node.child_by_field_name("body")
-        kids = _emit(_LOOP_KINDS[node_type], node, depth, out)
-        tasks: list[_Task] = [] if body is None else [(_Step.WALK, body, depth + 1, kids)]
-        return tasks + _child_tasks(node, depth, out, skip=body)
-    if node_type == "try_statement":
-        return _walk_try(node, depth, out)
-    if node_type == "switch_statement":
-        return _walk_switch(node, depth, out)
+    walker = _STATEMENT_WALKERS.get(node_type)
+    if walker is not None:
+        return walker(node, depth, out)
     if node_type == "ternary_expression":
         _emit(ControlFlowNodeKind.TERNARY, node, depth, out)
     elif _is_boolean_operator(node) and not _is_nested_boolean(node):
@@ -665,6 +694,23 @@ def _owns_line(comment: Node) -> bool:
     return prev is None or prev.end_point[0] < comment.start_point[0]
 
 
+def _doc_anchor(node: Node) -> Node:
+    """Return the node a doc comment for `node` sits directly above.
+
+    That is the whole statement (``const`` declaration, then ``export``)
+    and, for a class member, its first decorator; see :func:`_leading_doc`
+    for why each step is needed.
+    """
+    anchor = node
+    if anchor.type == "variable_declarator" and anchor.parent is not None:
+        anchor = anchor.parent
+    if anchor.parent is not None and anchor.parent.type == "export_statement":
+        anchor = anchor.parent
+    while anchor.prev_sibling is not None and anchor.prev_sibling.type == "decorator":
+        anchor = anchor.prev_sibling
+    return anchor
+
+
 def _leading_doc(node: Node, source: bytes) -> str | None:
     """Return the doc comment directly above the declaration `node`, or None.
 
@@ -681,13 +727,7 @@ def _leading_doc(node: Node, source: bytes) -> str | None:
     NestJS handler would be classed MISSING.
     Serves PZA-FR-7.
     """
-    anchor = node
-    if anchor.type == "variable_declarator" and anchor.parent is not None:
-        anchor = anchor.parent
-    if anchor.parent is not None and anchor.parent.type == "export_statement":
-        anchor = anchor.parent
-    while anchor.prev_sibling is not None and anchor.prev_sibling.type == "decorator":
-        anchor = anchor.prev_sibling
+    anchor = _doc_anchor(node)
     lines: list[str] = []
     line = anchor.start_point[0]
     prev = anchor.prev_sibling
@@ -937,20 +977,10 @@ class TypeScriptAdapter:
         """Read and parse `path`; an ``OSError`` becomes an ``IO`` error result.
 
         Returning an error rather than raising lets the run skip an
-        unreadable file and continue. Serves PZA-FR-4.
+        unreadable file and continue. The reading is shared with the
+        Python adapter through :func:`read_and_parse`. Serves PZA-FR-4.
         """
-        try:
-            source = path.read_bytes()
-        except OSError as exc:
-            return ParseResult(
-                file_path=str(path),
-                language=Language.TYPESCRIPT,
-                functions=(),
-                classes=(),
-                call_sites=(),
-                errors=(ParseError(kind=ParseErrorKind.IO, message=str(exc), source_range=None),),
-            )
-        return self.parse_source(source, str(path))
+        return read_and_parse(path, Language.TYPESCRIPT, self.parse_source)
 
     def parse_source(self, source: bytes, file_path: str) -> ParseResult:
         """Parse `source`, keeping partial output when syntax errors exist.

@@ -177,6 +177,18 @@ def _words(text: str) -> list[str]:
     return [w.lower() for w in _WORD.findall(text)]
 
 
+def _echoed_words(symbol_name: str, parameter_names: Iterable[str]) -> set[str]:
+    """Return the words a doc may not lean on: those of the symbol and its parameters.
+
+    Split the same way as the doc itself, so ``parse_path`` and
+    ``parsePath`` both contribute ``parse`` and ``path``.
+    """
+    echoed = set(_words(symbol_name))
+    for name in parameter_names:
+        echoed.update(_words(name))
+    return echoed
+
+
 def classify_doc_quality(
     doc: str | None, symbol_name: str, parameter_names: Iterable[str]
 ) -> DocQualityKind:
@@ -192,12 +204,18 @@ def classify_doc_quality(
     if _CITATION.search(doc):
         return DocQualityKind.REASONED
     remaining = [w for w in _words(_DOC_TAGS.sub(" ", doc)) if w not in _STOPWORDS]
-    if not remaining:
-        return DocQualityKind.PARROT
-    echoed = set(_words(symbol_name))
-    for name in parameter_names:
-        echoed.update(_words(name))
-    repeated = sum(1 for w in remaining if w in echoed)
-    if 100 * repeated >= _PARROT_PERCENT * len(remaining):
+    if _is_parrot(remaining, _echoed_words(symbol_name, parameter_names)):
         return DocQualityKind.PARROT
     return DocQualityKind.REASONED
+
+
+def _is_parrot(remaining: list[str], echoed: set[str]) -> bool:
+    """True when no words remain, or when 70% or more of `remaining` are in `echoed`.
+
+    A doc with nothing left after stopwords and tags says nothing, so it
+    is a parrot rather than a division by zero.
+    """
+    if not remaining:
+        return True
+    repeated = sum(1 for w in remaining if w in echoed)
+    return 100 * repeated >= _PARROT_PERCENT * len(remaining)
