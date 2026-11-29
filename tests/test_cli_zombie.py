@@ -112,6 +112,11 @@ def test_unknown_lang_is_usage_error(tmp_path: Path) -> None:
     assert result.exit_code == 2
 
 
+def test_unknown_format_is_usage_error(tmp_path: Path) -> None:
+    result = runner.invoke(app, ["zombie", str(_tree(tmp_path)), "--format", "xml"])
+    assert result.exit_code == 2
+
+
 def test_skip_list_and_declaration_files_are_not_scanned(tmp_path: Path) -> None:
     root = _tree(tmp_path)
     for skipped in ("node_modules", ".next", "dist", "build", ".venv"):
