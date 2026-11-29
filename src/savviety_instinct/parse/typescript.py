@@ -14,7 +14,13 @@ each ``case``/``default`` arm is ``CASE``, ``do...while`` is ``WHILE`` and
 ``catch`` is ``EXCEPT``. Anonymous callbacks never become a Function;
 their statements, control flow and identifiers count toward the enclosing
 Function, because the reader of that Function has to understand them
-too. Serves PZA-FR-4, PZA-FR-5 and PZA-FR-6.
+too.
+
+The swallowed-exception count is the one exception to that rule: a
+``catch`` inside a nested function or callback is left out of the
+enclosing Function's count, because the nested function, not the
+enclosing one, decides what happens to that error. Serves PZA-FR-4,
+PZA-FR-5, PZA-FR-6 and PZA-FR-7.
 """
 
 from __future__ import annotations
@@ -26,8 +32,10 @@ from tree_sitter import Language as TSLanguage
 from tree_sitter import Node, Parser, Tree
 
 from savviety_instinct.core.types import Language, SourceRange
+from savviety_instinct.parse.doc_quality import classify_doc_quality
 from savviety_instinct.parse.hashing import hash_ast_sexp
 from savviety_instinct.parse.types import (
+    LOGGING_METHOD_NAMES,
     CallSiteNode,
     ClassDefNode,
     ControlFlowNode,
@@ -94,6 +102,13 @@ _CLASS_TYPES: frozenset[str] = frozenset({"class_declaration", "abstract_class_d
 #: Node types whose text is an identifier occurrence for ``identifier_names``.
 _IDENTIFIER_TYPES: frozenset[str] = frozenset(
     {"identifier", "property_identifier", "shorthand_property_identifier"}
+)
+
+
+#: Node types that open a new scope. A ``catch`` inside one belongs to that
+#: scope, so the silent-handler walk stops at them.
+_NESTED_SCOPE_TYPES: frozenset[str] = (
+    _FUNCTION_VALUE_TYPES | _FUNCTION_DECL_TYPES | _CLASS_TYPES | {"method_definition", "class"}
 )
 
 
@@ -449,6 +464,120 @@ def _classify_delegation(
     return DelegationKind.NONE
 
 
+def _count_silent_handlers(body: Node, source: bytes) -> int:
+    """Count the ``catch`` clauses under `body` that swallow the error.
+
+    The walk descends into handler bodies, so a silent ``catch`` nested in
+    another handler counts too, but stops at nested scopes. Serves PZA-FR-7.
+    """
+    count = 0
+    stack: list[Node] = list(body.children)
+    while stack:
+        node = stack.pop()
+        if node.type in _NESTED_SCOPE_TYPES:
+            continue
+        if node.type == "catch_clause":
+            block = node.child_by_field_name("body")
+            if block is not None and all(
+                _is_silent_statement(stmt, source)
+                for stmt in block.children
+                if stmt.is_named and stmt.type != "comment"
+            ):
+                count += 1
+        stack.extend(node.children)
+    return count
+
+
+def _is_silent_statement(stmt: Node, source: bytes) -> bool:
+    """True when `stmt` lets a caught error vanish without acting on it.
+
+    Allowed: an empty statement, a logging call, and a return of nothing,
+    ``null``, ``undefined``, ``false``, ``{}`` or ``[]``. Anything else,
+    ``throw`` and ``process.exit`` included, means the handler acts on the
+    error. Serves PZA-FR-7.
+    """
+    named = [c for c in stmt.children if c.is_named and c.type != "comment"]
+    if stmt.type == "empty_statement":
+        return True
+    if stmt.type == "return_statement":
+        return not named or (len(named) == 1 and _is_empty_value(named[0]))
+    if stmt.type != "expression_statement" or len(named) != 1:
+        return False
+    return named[0].type == "call_expression" and _is_logging_call(named[0], source)
+
+
+def _is_empty_value(node: Node) -> bool:
+    """True for ``null``, ``undefined``, ``false``, ``{}`` and ``[]``."""
+    if node.type in ("null", "undefined", "false"):
+        return True
+    return node.type in ("object", "array") and not any(
+        c.is_named and c.type != "comment" for c in node.children
+    )
+
+
+def _is_logging_call(call: Node, source: bytes) -> bool:
+    """True for ``console.<any>(...)`` and ``<any>.<logging method>(...)``."""
+    func = call.child_by_field_name("function")
+    if func is None or func.type != "member_expression":
+        return False
+    obj = func.child_by_field_name("object")
+    prop = func.child_by_field_name("property")
+    if obj is not None and obj.type == "identifier" and _text(obj, source) == "console":
+        return True
+    return prop is not None and _text(prop, source) in LOGGING_METHOD_NAMES
+
+
+def _strip_jsdoc(text: str) -> str:
+    """Remove ``/**``, ``*/`` and each line's leading ``*`` from a JSDoc comment."""
+    inner = text[3:-2] if text.endswith("*/") else text[3:]
+    return "\n".join(line.strip().removeprefix("*").strip() for line in inner.splitlines())
+
+
+def _owns_line(comment: Node) -> bool:
+    """True when no earlier code shares the comment's first line.
+
+    A trailing ``foo(); // note`` describes ``foo()``, not the declaration
+    on the next line, so it is not a doc comment.
+    """
+    prev = comment.prev_sibling
+    return prev is None or prev.end_point[0] < comment.start_point[0]
+
+
+def _leading_doc(node: Node, source: bytes) -> str | None:
+    """Return the doc comment directly above the declaration `node`, or None.
+
+    The comment is looked for above the whole statement, so the doc of
+    ``export const f = () => ...`` sits above ``export``. A JSDoc block
+    (``/**``) or a run of ``//`` line comments counts; a plain ``/* */``
+    block does not, because by convention it is a note or a licence
+    header. A blank line between comment and declaration detaches it.
+    Serves PZA-FR-7.
+    """
+    anchor = node
+    if anchor.type == "variable_declarator" and anchor.parent is not None:
+        anchor = anchor.parent
+    if anchor.parent is not None and anchor.parent.type == "export_statement":
+        anchor = anchor.parent
+    lines: list[str] = []
+    line = anchor.start_point[0]
+    prev = anchor.prev_sibling
+    while (
+        prev is not None
+        and prev.type == "comment"
+        and prev.end_point[0] >= line - 1
+        and _owns_line(prev)
+    ):
+        text = _text(prev, source)
+        if text.startswith("/**") and not lines:
+            return _strip_jsdoc(text)
+        if not text.startswith("//"):
+            break
+        lines.append(text[2:].strip())
+        line = prev.start_point[0]
+        prev = prev.prev_sibling
+    return "\n".join(reversed(lines)) if lines else None
+
+
 def _collect_syntax_errors(tree: Tree, file_path: str) -> list[ParseError]:
     """Report each ERROR or MISSING node as a SYNTAX error with its line."""
     errors: list[ParseError] = []
@@ -535,6 +664,8 @@ def _build_function(
         delegation_kind=(
             _classify_delegation(body, source, params) if body is not None else DelegationKind.NONE
         ),
+        silent_exception_count=_count_silent_handlers(body, source) if body is not None else 0,
+        doc_quality=classify_doc_quality(_leading_doc(node, source), name, params),
     )
 
 
@@ -587,6 +718,7 @@ def _collect_classes(
                         source_range=_source_range(node, file_path),
                         ast_hash=hash_ast_sexp(str(node)),
                         method_qualified_names=tuple(methods.get(name, ())),
+                        doc_quality=classify_doc_quality(_leading_doc(node, source), name, ()),
                     )
                 )
         stack.extend(reversed(node.children))
