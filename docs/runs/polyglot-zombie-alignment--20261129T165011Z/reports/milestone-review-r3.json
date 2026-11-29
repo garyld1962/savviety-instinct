@@ -1,0 +1,88 @@
+{
+  "id": "polyglot-zombie-alignment--20261129T165011Z/milestone-review/r3",
+  "absence_claims": [
+    {
+      "claim": "No test asserts a concrete metric value (cognitive, cyclomatic, npath, nesting) for any TypeScript function, and none asserts CallSiteNode.is_resolved, the `[setter]` suffix or the `@L<line>` duplicate suffix.",
+      "surface": "tests/test_parse_typescript.py, tests/test_parse_typescript_properties.py, tests/integration/test_typescript_metrics.py"
+    },
+    {
+      "claim": "The default suppress list has no node_modules pattern.",
+      "surface": "src/savviety_instinct/config/models.py default suppress list"
+    },
+    {
+      "claim": "Neither caller catches an exception raised by adapter.parse_path, so a RecursionError ends the run.",
+      "surface": "src/savviety_instinct/analyze/pipeline.py run_pipeline and persistence.py run_pipeline_with_persistence"
+    },
+    {
+      "claim": "The diff changes no skill prose file, so concept/skill-prose did not fire.",
+      "surface": "diff ce52f1f..HEAD file list"
+    }
+  ],
+  "components": [
+    "repo-config-and-ci",
+    "docs",
+    "parse-layer",
+    "analyze-layer",
+    "report-zombie",
+    "cli",
+    "package-wide-standards-and-guards"
+  ],
+  "considered_rejected": [
+    "Anonymous `export default function () {}` and object-literal arrow properties produce no Function: anonymous callbacks as Functions are deferred in PRD line 41 and AERS line 76.",
+    "A named arrow inside a module-level anonymous callback (e.g. inside `describe(...)`) becomes a Function although the `_collect_functions` docstring says only module level and class bodies yield Functions: behaviour is harmless and the fault is a docstring, which is outside the breakpoint lenses.",
+    "`f()` with zero arguments is classified RETURN_PASSTHROUGH for a function that has parameters: the Python adapter's `_call_is_passthrough` uses the same prefix rule, so this is parity, not a regression.",
+    "`line_count` is one too high for a file ending in a newline: same `end_point[0] + 1` formula as the Python adapter.",
+    "`obj.total()` resolves to a top-level `total` because member calls resolve by property name: the Python adapter resolves attribute calls the same way.",
+    "`default` arm counts as a cyclomatic decision: Python's `case _` does too.",
+    "NPath treats ELIF/ELSE after a compound `if` condition as unattached because the BOOLEAN_SEQUENCE sits between them: the Python adapter emits the same order, so the weakness is in the pre-existing npath metric, not in this diff.",
+    "A callback's `if` is scored at the enclosing nesting level (Sonar would add one level): the adapter docstring records this as a deliberate rule tied to the deferred callback decision.",
+    "`else` bodies do not deepen nesting in typescript.yaml: identical to python.yaml and explained in the YAML header.",
+    "A file with any tree-sitter ERROR node is skipped whole by the pipeline even though the adapter keeps partial output: pre-existing `ParseResult.ok` behaviour, covered by an existing pipeline test.",
+    "`assert context.parse_result is not None` in cognitive.py: narrows a type already checked by resolve_function_node.",
+    "Security: no finding. The diff adds no network, subprocess, eval or deserialisation path; YAML is read with safe_load from package data; the CI change adds only run steps with no secrets.",
+    "Decision-record proliferation guard: docs/decisions/** is excluded from this review, so the count was not taken."
+  ],
+  "findings": [
+    "F-3",
+    "F-4",
+    "F-5",
+    "F-6",
+    "F-7",
+    "F-8",
+    "F-9",
+    "F-10"
+  ],
+  "inspected": [
+    "profile .claude/skills/domain-review/profiles/breakpoint.yaml (domains: security, correctness, tests; skill-prose conditional, not fired: no skill prose files in the diff and CLAUDE.md has no skill_prose_paths key)",
+    "src/savviety_instinct/parse/typescript.py (full file, plus runtime probes of TYPESCRIPT_ADAPTER/TSX_ADAPTER on hand-written sources)",
+    "src/savviety_instinct/parse/adapter.py (diff)",
+    "src/savviety_instinct/parse/python.py (diff, plus _call_is_passthrough, _callee_name_from_node, line_count for parity checks)",
+    "src/savviety_instinct/analyze/pipeline.py (diff)",
+    "src/savviety_instinct/analyze/persistence.py (diff)",
+    "src/savviety_instinct/analyze/rules.py (diff; yaml.safe_load at line 75)",
+    "src/savviety_instinct/analyze/metrics/cognitive.py (diff and _compute)",
+    "src/savviety_instinct/analyze/metrics/cyclomatic.py, npath.py, max_nesting_depth.py (read as context for how the TypeScript control-flow tree is consumed)",
+    "src/savviety_instinct/core/cognitive_rules/typescript.yaml and python.yaml",
+    "src/savviety_instinct/cli/app.py (diff; `instinct init --help` output checked for form-feed truncation)",
+    "src/savviety_instinct/config/models.py default suppress list (context)",
+    "src/savviety_instinct/graph/builder.py call-site resolution (context)",
+    ".github/workflows/ci.yml, pyproject.toml, .gitignore, CLAUDE.md (diff)",
+    "tests/test_parse_typescript.py, tests/test_parse_typescript_properties.py, tests/integration/test_typescript_metrics.py, tests/test_docstring_standard.py (full)",
+    "tests/test_analyze_pipeline.py, tests/test_analyze_rules.py, tests/test_cli_version.py, tests/test_parse_adapter.py (diff)",
+    "tests/fixtures/typescript/* (all eight fixtures)",
+    "docs/prds/polyglot-zombie-alignment/AERS.md and PRD.md (grep for PZA-FR-4/5/6/10 and scope lines, as context)",
+    "full test suite run: 602 passed"
+  ],
+  "not_verified": [
+    "Docstring-only diffs in src/savviety_instinct/analyze/metrics/{_resolve,function_length_bimodality,identifier_quality,median_function_length,statement_count,trivial_delegation_ratio}.py, config/loader.py, config/models.py, core/types.py, graph/builder.py, graph/types.py, parse/types.py, parse/hashing.py, storage/*.py and every package __init__.py: not read line by line; only the diff stat and the passing lint/test run were seen",
+    "uv.lock: not inspected",
+    "docs/size-check.md and docs/plans/2026-11-29-polyglot-zombie-alignment-traceability.md: not in the diff",
+    "jev-gate invariant pre-audit: skipped, the repo has no .jev-gate.toml",
+    "Behaviour of tree-sitter-typescript 0.23 on syntax beyond the few forms probed (using, satisfies, accessor, decorators, import attributes all parsed cleanly)",
+    "Whether Path.rglob follows directory symlinks on the CI Python version",
+    "Domain workers were not dispatched in parallel: this session has no agent-spawning tool, so the three lenses were applied in one pass by the same reviewer"
+  ],
+  "outcome": "Needs changes",
+  "round": 3,
+  "stage": "Milestone review"
+}

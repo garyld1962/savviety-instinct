@@ -353,7 +353,7 @@ Serves PZA-FR-10, PZA-FR-11 and PZA-FR-13. Write failing tests first. Add `insti
 - `uv run pytest tests/test_cli_zombie.py tests/test_no_network.py -q --no-cov` exits 0
 - `uv run instinct zombie tests/fixtures --format json | uv run python -c "import json, sys; d = json.load(sys.stdin); assert list(d)[:6] == ['tool_version', 'scan_root', 'languages', 'heuristic', 'zombie_index', 'band']; assert len(d['sub_scores']) == 5; assert d['scan_root'] == 'tests/fixtures'"` exits 0
 - `a=$(uv run instinct zombie tests/fixtures --format json | sha256sum); b=$(uv run instinct zombie tests/fixtures --format json | sha256sum); test "$a" = "$b"` exits 0
-- `d=$(mktemp -d); uv run instinct zombie "$d"` exits 0, and `uv run instinct zombie "$d" --fail-above 100` exits 1
+- `d=$(mktemp -d); uv run instinct zombie "$d" && { uv run instinct zombie "$d" --fail-above 100; test $? -eq 1; }` exits 0
 - `uv run instinct zombie /nonexistent-path-for-instinct` exits 2
 - `uv run instinct run --help` exits 0
 - `uv run pytest -q --no-cov` exits 0
@@ -377,7 +377,7 @@ Serves PZA-FR-2 and PZA-FR-12. Extend `tests/test_docstring_standard.py`: parse 
 - `uv run instinct zombie src/ --fail-above 19` exits 0
 - `uv run pytest tests/test_docstring_standard.py tests/test_self_audit.py -q --no-cov` exits 0
 - `rg -q 'instinct zombie src/ --fail-above 19' .github/workflows/ci.yml` exits 0
-- `uv run pytest tests/test_report_zombie.py -q --no-cov` exits 0 (its constants test pins the weights, ceilings and thresholds)
+- `uv run pytest tests/test_report_zombie.py -q --no-cov` exits 0
 - `uv run pytest -q --no-cov` exits 0
 - `uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src` exits 0
 

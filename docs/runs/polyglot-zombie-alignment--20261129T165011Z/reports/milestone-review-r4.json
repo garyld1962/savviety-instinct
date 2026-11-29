@@ -1,0 +1,80 @@
+{
+  "id": "polyglot-zombie-alignment--20261129T165011Z/milestone-review/r4",
+  "absence_claims": [
+    {
+      "claim": "The default suppress list has no node_modules or .next pattern.",
+      "surface": "src/savviety_instinct/config/models.py default suppress list"
+    },
+    {
+      "claim": "Neither file has an except clause around adapter.parse_path, so a RecursionError ends the run.",
+      "surface": "src/savviety_instinct/analyze/pipeline.py and src/savviety_instinct/analyze/persistence.py (grep for except/RecursionError)"
+    },
+    {
+      "claim": "npath.py has no branch for MATCH or CASE; both take the fallback of 1 in _leaf_npath.",
+      "surface": "src/savviety_instinct/analyze/metrics/npath.py"
+    },
+    {
+      "claim": "_IDENTIFIER_TYPES has no shorthand_property_identifier_pattern entry.",
+      "surface": "src/savviety_instinct/parse/typescript.py _IDENTIFIER_TYPES"
+    },
+    {
+      "claim": "The diff changes no skill prose file, so concept/skill-prose did not fire.",
+      "surface": "diff ce52f1f..HEAD file list"
+    }
+  ],
+  "components": [
+    "repo-config-and-ci",
+    "docs",
+    "parse-layer",
+    "analyze-layer",
+    "report-zombie",
+    "cli",
+    "package-wide-standards-and-guards"
+  ],
+  "considered_rejected": [
+    "test_typescript_switch_arm_body_pays_nesting_penalty imports the private `_compute`: it feeds it the real adapter output and asserts the end value, so it checks behaviour, and nestedSwitch in the integration table pins the same thing through run_pipeline.",
+    "The nestedTernary row pins cognitive 2, a value the comment itself calls wrong: it is labelled as the F-4 value and says the F-4 fix must change it to 3, so it documents a recorded fault and does not hide it.",
+    "max_nesting_depth ignores switch arms (an `if` in an arm reports depth 1): the Python `match` probe gives the same result, so this is the pre-existing metric rule and the test comment states it.",
+    "`default` counts as a cyclomatic decision: rejected in round 3 as parity with Python `case _`, and the table comment now states it.",
+    "`increments_nesting: true` on `match` has no effect because MATCH has no children: the YAML header now says so in plain words, so the flag no longer misleads.",
+    "Security: no finding. The three fix commits change one YAML flag, comments, tests and two fixtures; no network, subprocess, eval or deserialisation path was added.",
+    "test_python_fixture_values_match_master no longer notices a new Python fixture: that is the intended result of the F-10 fix, and a missing baseline file still fails through the `None` lookup."
+  ],
+  "findings": [
+    "F-4",
+    "F-5",
+    "F-6",
+    "F-7",
+    "F-11"
+  ],
+  "inspected": [
+    "profile /home/gary/repos/instinct/.claude/skills/domain-review/profiles/breakpoint.yaml (security, correctness, tests always; skill-prose conditional, not fired: no skill prose file in the diff and CLAUDE.md has no skill_prose_paths key)",
+    "docs/runs/polyglot-zombie-alignment--20261129T165011Z/receipt.json and reports/milestone-review-r3.json (read only to learn what each earlier fingerprint described)",
+    "src/savviety_instinct/parse/typescript.py (full file at HEAD, plus runtime probes of the .ts adapter)",
+    "src/savviety_instinct/core/cognitive_rules/typescript.yaml (full file)",
+    "src/savviety_instinct/analyze/metrics/cognitive.py (_compute and CognitiveMetric.compute)",
+    "src/savviety_instinct/analyze/metrics/npath.py (_leaf_npath) and max_nesting_depth.py (_BLOCK_KINDS, _max_depth)",
+    "src/savviety_instinct/analyze/pipeline.py (_discover_files, _is_source_file, dispatch loop; grep for exception handling in pipeline.py and persistence.py)",
+    "src/savviety_instinct/config/models.py default suppress list (context)",
+    "tests/integration/test_typescript_metrics.py (full file)",
+    "tests/test_parse_typescript.py and tests/test_analyze_rules.py (diff of fix commits 716e51c, 738c34c, 133411b)",
+    "tests/test_analyze_pipeline.py and tests/test_cli_version.py (diff)",
+    "tests/fixtures/typescript/names.ts, nesting.ts, delegation.ts",
+    "full test suite run at HEAD: 618 passed",
+    "runtime probes: switch with nested if, nested ternary, nested switch, 400/500/2000-term concatenation, 200/250-link method chain, shorthand destructuring, and a switch vs if-chain vs Python match comparison through run_pipeline"
+  ],
+  "not_verified": [
+    "Domain workers were not dispatched in parallel: this session has no agent-spawning tool, so the security, correctness and tests lenses were applied in sequence by one reviewer",
+    "Docstring-only diffs in src/savviety_instinct/analyze/metrics/{_resolve,cyclomatic,function_length_bimodality,identifier_quality,median_function_length,statement_count,trivial_delegation_ratio}.py, config/loader.py, core/types.py, graph/*.py, parse/types.py, parse/hashing.py, parse/python.py, storage/*.py and every package __init__.py: not re-read in this round",
+    "src/savviety_instinct/parse/adapter.py, analyze/persistence.py, analyze/rules.py, cli/app.py: not re-read in this round (unchanged since round 3)",
+    "tests/test_docstring_standard.py, tests/test_parse_adapter.py, tests/test_parse_typescript_properties.py: not re-read in this round (unchanged since round 3)",
+    "tests/fixtures/typescript/component.tsx, flow.ts, forms.ts, malformed.ts, shapes_a.ts, shapes_b.ts, types.d.ts: not re-read in this round",
+    "CLAUDE.md, .gitignore, .github/workflows/ci.yml, pyproject.toml, uv.lock: not re-read in this round",
+    "jev-gate invariant pre-audit: skipped, the repo has no .jev-gate.toml",
+    "Whether the MASTER_PYTHON_DIGESTS values match master at 78edbdd: not recomputed; only that the test passes at HEAD",
+    "Decision-record proliferation guard: docs/decisions/** is excluded from this review, so the count was not taken"
+  ],
+  "outcome": "Approve",
+  "round": 4,
+  "stage": "Milestone review"
+}
