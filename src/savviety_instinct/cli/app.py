@@ -34,8 +34,29 @@ app = typer.Typer(
 )
 
 
+def _version_option(value: bool) -> None:
+    """Print the same output as ``instinct version`` and exit when ``--version`` is set.
+
+    Reuses :func:`version_cmd` rather than printing only the tool version, so
+    the flag and the subcommand can never drift apart. The option is eager, so
+    it runs before Typer resolves a subcommand and works on a bare
+    ``instinct --version``. Serves PZA-FR-1.
+    """
+    if value:
+        version_cmd()
+        raise typer.Exit()
+
+
 @app.callback()
-def _callback() -> None:
+def _callback(
+    version: bool = typer.Option(
+        False,
+        "--version",
+        callback=_version_option,
+        is_eager=True,
+        help="Print tool and metric versions and exit.",
+    ),
+) -> None:
     """Instinct — measure what matters. Learn what your team does well. Apply it."""
 
 

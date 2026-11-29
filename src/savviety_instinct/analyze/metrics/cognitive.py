@@ -42,6 +42,9 @@ class CognitiveMetric:
 
     def compute(self, artifact: Artifact, context: AnalysisContext) -> MetricValue:
         fn = resolve_function_node(self.id, artifact, context)
+        # resolve_function_node already raises ValueError when parse_result is
+        # None; the assert only narrows the Optional for mypy.
+        assert context.parse_result is not None
         rules = load_cognitive_rules(context.parse_result.language)
         value = _compute(fn.control_flow, rules)
         return MetricValue(
