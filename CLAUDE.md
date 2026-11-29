@@ -14,7 +14,7 @@ lint: uv run ruff check src tests && uv run ruff format --check src tests && uv 
 build: uv build
 test: uv run pytest
 runtime_probes:
-  - uv run python -c "import tree_sitter, tree_sitter_python; from tree_sitter import Language, Parser; Parser(Language(tree_sitter_python.language()))"
+  - uv run python -c "import tree_sitter, tree_sitter_python, tree_sitter_typescript; from tree_sitter import Language, Parser; Parser(Language(tree_sitter_python.language())); Parser(Language(tree_sitter_typescript.language_typescript())); Parser(Language(tree_sitter_typescript.language_tsx()))"
   - uv run instinct --version
 default_branch: master
 package_manager: uv
