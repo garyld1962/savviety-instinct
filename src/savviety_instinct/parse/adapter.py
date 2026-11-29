@@ -110,5 +110,8 @@ def registered_extensions() -> frozenset[str]:
 # Import side-effects register adapters. Keep this at the bottom to avoid
 # circular imports.
 from savviety_instinct.parse.python import PYTHON_ADAPTER  # noqa: E402
+from savviety_instinct.parse.typescript import TSX_ADAPTER, TYPESCRIPT_ADAPTER  # noqa: E402
 
 _register(PYTHON_ADAPTER)
+_register(TYPESCRIPT_ADAPTER)
+_register(TSX_ADAPTER)

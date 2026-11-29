@@ -19,10 +19,13 @@ from savviety_instinct.parse.types import (
     ParseErrorKind,
     ParseResult,
 )
+from savviety_instinct.parse.typescript import TSX_ADAPTER, TYPESCRIPT_ADAPTER
 
 __all__ = [
     "HASH_ALGORITHM",
     "PYTHON_ADAPTER",
+    "TSX_ADAPTER",
+    "TYPESCRIPT_ADAPTER",
     "CallSiteNode",
     "ClassDefNode",
     "FunctionDefNode",

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from savviety_instinct.analyze.pipeline import _discover_files
 from savviety_instinct.core.types import Language
 from savviety_instinct.parse.adapter import (
     LanguageAdapter,
@@ -65,3 +66,29 @@ def test_adapter_exposes_grammar_name_and_extensions() -> None:
     adapter = get_adapter(".py")
     assert adapter.name == "python"
     assert adapter.extensions == (".py",)
+
+
+def test_typescript_extensions_resolve_to_typescript_adapter() -> None:
+    for ext in (".ts", ".mts", ".cts"):
+        adapter = get_adapter(ext)
+        assert adapter.name == "typescript"
+        assert adapter.language is Language.TYPESCRIPT
+
+
+def test_tsx_extension_resolves_to_tsx_adapter() -> None:
+    adapter = get_adapter(".tsx")
+    assert adapter.name == "tsx"
+    assert adapter.language is Language.TYPESCRIPT
+
+
+def test_js_has_no_adapter() -> None:
+    with pytest.raises(ValueError, match=r"\.js"):
+        get_adapter(".js")
+
+
+def test_discovery_skips_declaration_and_js_files(tmp_path: Path) -> None:
+    for name in ("a.ts", "b.tsx", "c.mts", "c.d.ts", "d.js", "e.py"):
+        (tmp_path / name).write_text("")
+    found = {p.name for p in _discover_files(tmp_path, [])}
+    assert found == {"a.ts", "b.tsx", "c.mts", "e.py"}
+    assert _discover_files(tmp_path / "c.d.ts", []) == []

@@ -1,0 +1,720 @@
+"""TypeScript and TSX LanguageAdapters using tree-sitter-typescript.
+
+One implementation serves two grammars. The package ships separate
+tree-sitter grammars for ``.ts`` and ``.tsx`` because JSX makes `<T>x`
+ambiguous, so the adapter class takes its grammar as a constructor
+argument and two singletons, ``typescript`` and ``tsx``, are registered.
+Both report ``Language.TYPESCRIPT`` because TSX is a grammar of
+TypeScript, not a language of its own, and adding a second enum member
+would split every per-language rule table for no gain.
+
+Control flow maps onto the existing ``ControlFlowNodeKind`` members only,
+so no metric code or metric version changes: ``switch`` is ``MATCH``,
+each ``case``/``default`` arm is ``CASE``, ``do...while`` is ``WHILE`` and
+``catch`` is ``EXCEPT``. Anonymous callbacks never become a Function;
+their statements, control flow and identifiers count toward the enclosing
+Function, because the reader of that Function has to understand them
+too. Serves PZA-FR-4, PZA-FR-5 and PZA-FR-6.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import tree_sitter_typescript as tsts
+from tree_sitter import Language as TSLanguage
+from tree_sitter import Node, Parser, Tree
+
+from savviety_instinct.core.types import Language, SourceRange
+from savviety_instinct.parse.hashing import hash_ast_sexp
+from savviety_instinct.parse.types import (
+    CallSiteNode,
+    ClassDefNode,
+    ControlFlowNode,
+    ControlFlowNodeKind,
+    DelegationKind,
+    FunctionDefNode,
+    ParseError,
+    ParseErrorKind,
+    ParseResult,
+)
+
+#: Loop node types mapped to the control-flow kind they report. ``do...while``
+#: reports WHILE so the metric layer needs no new kind.
+_LOOP_KINDS: dict[str, ControlFlowNodeKind] = {
+    "for_statement": ControlFlowNodeKind.FOR,
+    "for_in_statement": ControlFlowNodeKind.FOR,
+    "while_statement": ControlFlowNodeKind.WHILE,
+    "do_statement": ControlFlowNodeKind.WHILE,
+}
+
+#: Operators that form a BOOLEAN_SEQUENCE. ``??`` is included because it
+#: branches on nullishness just as ``||`` branches on falsiness.
+_BOOLEAN_OPERATORS: frozenset[str] = frozenset({"&&", "||", "??"})
+
+#: Statement node types counted by :func:`_count_statements`. Switch arms
+#: are excluded because they are structure, not statements; ``catch_clause``
+#: is included so each handler counts once, as ``except`` does in Python.
+_STATEMENT_NODE_TYPES: frozenset[str] = frozenset(
+    {
+        "expression_statement",
+        "lexical_declaration",
+        "variable_declaration",
+        "return_statement",
+        "if_statement",
+        "for_statement",
+        "for_in_statement",
+        "while_statement",
+        "do_statement",
+        "try_statement",
+        "catch_clause",
+        "switch_statement",
+        "throw_statement",
+        "break_statement",
+        "continue_statement",
+        "function_declaration",
+        "generator_function_declaration",
+        "class_declaration",
+    }
+)
+
+#: Node types that are a function value when assigned to a name.
+_FUNCTION_VALUE_TYPES: frozenset[str] = frozenset(
+    {"arrow_function", "function_expression", "generator_function"}
+)
+
+#: Node types that are a function declaration with its own name field.
+_FUNCTION_DECL_TYPES: frozenset[str] = frozenset(
+    {"function_declaration", "generator_function_declaration"}
+)
+
+#: Node types that introduce a class scope for method qualification.
+_CLASS_TYPES: frozenset[str] = frozenset({"class_declaration", "abstract_class_declaration"})
+
+#: Node types whose text is an identifier occurrence for ``identifier_names``.
+_IDENTIFIER_TYPES: frozenset[str] = frozenset(
+    {"identifier", "property_identifier", "shorthand_property_identifier"}
+)
+
+
+def _source_range(node: Node, file_path: str) -> SourceRange:
+    """Convert tree-sitter's 0-indexed rows to the 1-indexed rows editors show."""
+    return SourceRange(
+        file_path=file_path,
+        line_start=node.start_point[0] + 1,
+        line_end=node.end_point[0] + 1,
+    )
+
+
+def _text(node: Node, source: bytes) -> str:
+    """Return the source text of `node`, replacing undecodable bytes."""
+    return source[node.start_byte : node.end_byte].decode("utf-8", errors="replace")
+
+
+def _cfn(
+    kind: ControlFlowNodeKind,
+    node: Node,
+    file_path: str,
+    depth: int,
+    children: list[ControlFlowNode] | None = None,
+) -> ControlFlowNode:
+    """Build one control-flow node at `depth` with the given nested children."""
+    return ControlFlowNode(
+        kind=kind,
+        source_range=_source_range(node, file_path),
+        nesting_depth=depth,
+        children=tuple(children or ()),
+    )
+
+
+def _is_boolean_operator(node: Node) -> bool:
+    """True when `node` is a ``&&``, ``||`` or ``??`` binary expression."""
+    if node.type != "binary_expression":
+        return False
+    operator = node.child_by_field_name("operator")
+    return operator is not None and operator.type in _BOOLEAN_OPERATORS
+
+
+def _is_nested_boolean(node: Node) -> bool:
+    """True when a boolean ancestor, reached only through parentheses or other
+    boolean operators, already owns this sequence.
+
+    One sequence yields one node (Sonar semantics: per group, not per
+    operator). The climb stops at any other node type, so a boolean inside a
+    call argument starts a new sequence. Serves PZA-FR-5.
+    """
+    parent = node.parent
+    while parent is not None and (
+        parent.type == "parenthesized_expression" or _is_boolean_operator(parent)
+    ):
+        if _is_boolean_operator(parent):
+            return True
+        parent = parent.parent
+    return False
+
+
+def _walk_children(
+    node: Node, file_path: str, depth: int, out: list[ControlFlowNode], skip: Node | None = None
+) -> None:
+    """Walk every child of `node` except `skip`, at the same `depth`."""
+    for child in node.children:
+        if skip is not None and child.id == skip.id:
+            continue
+        _walk_cfns(child, file_path, depth, out)
+
+
+def _body_cfns(body: Node | None, file_path: str, depth: int) -> list[ControlFlowNode]:
+    """Collect the control flow nested inside `body` at `depth + 1`."""
+    kids: list[ControlFlowNode] = []
+    if body is not None:
+        _walk_cfns(body, file_path, depth + 1, kids)
+    return kids
+
+
+def _walk_if(
+    node: Node, file_path: str, depth: int, out: list[ControlFlowNode], *, is_elif: bool
+) -> None:
+    """Emit an IF or ELIF, then its condition, then the rest of the chain.
+
+    tree-sitter nests ``else if`` as an ``else_clause`` holding an
+    ``if_statement``. The adapter flattens that to ELIF and ELSE siblings at
+    the same depth, the layout the Python adapter produces, so the cognitive
+    rule table treats both languages alike.
+    """
+    consequence = node.child_by_field_name("consequence")
+    kind = ControlFlowNodeKind.ELIF if is_elif else ControlFlowNodeKind.IF
+    out.append(_cfn(kind, node, file_path, depth, _body_cfns(consequence, file_path, depth)))
+    condition = node.child_by_field_name("condition")
+    if condition is not None:
+        _walk_cfns(condition, file_path, depth, out)
+    alternative = node.child_by_field_name("alternative")
+    if alternative is None:
+        return
+    inner = next((c for c in alternative.children if c.is_named), None)
+    if inner is not None and inner.type == "if_statement":
+        _walk_if(inner, file_path, depth, out, is_elif=True)
+        return
+    out.append(
+        _cfn(
+            ControlFlowNodeKind.ELSE,
+            alternative,
+            file_path,
+            depth,
+            _body_cfns(inner, file_path, depth),
+        )
+    )
+
+
+def _walk_switch(node: Node, file_path: str, depth: int, out: list[ControlFlowNode]) -> None:
+    """Emit a MATCH marker, then one CASE sibling per ``case`` or ``default`` arm.
+
+    MATCH carries no children, as in the Python adapter, so arms are
+    parallel siblings and their bodies nest one level down.
+    """
+    out.append(_cfn(ControlFlowNodeKind.MATCH, node, file_path, depth))
+    value = node.child_by_field_name("value")
+    if value is not None:
+        _walk_cfns(value, file_path, depth, out)
+    body = node.child_by_field_name("body")
+    if body is None:
+        return
+    for arm in body.children:
+        if arm.type not in ("switch_case", "switch_default"):
+            continue
+        arm_value = arm.child_by_field_name("value")
+        kids: list[ControlFlowNode] = []
+        _walk_children(arm, file_path, depth + 1, kids, skip=arm_value)
+        out.append(_cfn(ControlFlowNodeKind.CASE, arm, file_path, depth, kids))
+        if arm_value is not None:
+            _walk_cfns(arm_value, file_path, depth, out)
+
+
+def _walk_try(node: Node, file_path: str, depth: int, out: list[ControlFlowNode]) -> None:
+    """Emit TRY, then an EXCEPT sibling for the ``catch`` clause, then ``finally``."""
+    body = node.child_by_field_name("body")
+    out.append(
+        _cfn(ControlFlowNodeKind.TRY, node, file_path, depth, _body_cfns(body, file_path, depth))
+    )
+    handler = node.child_by_field_name("handler")
+    if handler is not None:
+        handler_body = handler.child_by_field_name("body")
+        out.append(
+            _cfn(
+                ControlFlowNodeKind.EXCEPT,
+                handler,
+                file_path,
+                depth,
+                _body_cfns(handler_body, file_path, depth),
+            )
+        )
+    finalizer = node.child_by_field_name("finalizer")
+    if finalizer is not None:
+        _walk_cfns(finalizer, file_path, depth, out)
+
+
+def _walk_cfns(node: Node, file_path: str, depth: int, out: list[ControlFlowNode]) -> None:
+    """Collect control-flow nodes under `node` into `out`.
+
+    Nested function values are walked like any other node, at the same
+    depth, so an anonymous callback's branches count toward the enclosing
+    Function (PZA-FR-4). Loop headers, ternaries and switch values are walked
+    too, so a ``&&`` inside ``while (a && b)`` is not lost; the Python adapter
+    leaves those out, which this adapter treats as an undercount rather than
+    a rule to copy.
+    """
+    node_type = node.type
+    if node_type == "if_statement":
+        _walk_if(node, file_path, depth, out, is_elif=False)
+    elif node_type in _LOOP_KINDS:
+        body = node.child_by_field_name("body")
+        out.append(
+            _cfn(_LOOP_KINDS[node_type], node, file_path, depth, _body_cfns(body, file_path, depth))
+        )
+        _walk_children(node, file_path, depth, out, skip=body)
+    elif node_type == "try_statement":
+        _walk_try(node, file_path, depth, out)
+    elif node_type == "switch_statement":
+        _walk_switch(node, file_path, depth, out)
+    elif node_type == "ternary_expression":
+        out.append(_cfn(ControlFlowNodeKind.TERNARY, node, file_path, depth))
+        _walk_children(node, file_path, depth, out)
+    elif _is_boolean_operator(node):
+        if not _is_nested_boolean(node):
+            out.append(_cfn(ControlFlowNodeKind.BOOLEAN_SEQUENCE, node, file_path, depth))
+        _walk_children(node, file_path, depth, out)
+    else:
+        _walk_children(node, file_path, depth, out)
+
+
+def _count_statements(body: Node) -> int:
+    """Count executable statements under `body`, nested callbacks included.
+
+    An expression-bodied arrow function has no statement node, so it counts
+    as one implicit ``return``. Pure string statements (``"use strict"``)
+    are directives, not work, and are skipped.
+    """
+    count = 0 if body.type == "statement_block" else 1
+    stack = [body]
+    while stack:
+        node = stack.pop()
+        if node.type in _STATEMENT_NODE_TYPES and not _is_directive(node):
+            count += 1
+        stack.extend(node.children)
+    return count
+
+
+def _is_directive(node: Node) -> bool:
+    """True for an expression statement holding only a string literal."""
+    if node.type != "expression_statement":
+        return False
+    named = [c for c in node.children if c.is_named]
+    return len(named) == 1 and named[0].type == "string"
+
+
+def _collect_identifiers(body: Node, source: bytes) -> tuple[str, ...]:
+    """Collect every identifier occurrence in `body`, duplicates kept.
+
+    Nested functions are not skipped, unlike in Python: the closed rule for
+    this adapter is that nested callbacks belong to the enclosing Function.
+    """
+    out: list[str] = []
+    stack = [body]
+    while stack:
+        node = stack.pop()
+        if node.type in _IDENTIFIER_TYPES:
+            out.append(_text(node, source))
+            continue
+        stack.extend(node.children)
+    return tuple(out)
+
+
+def _extract_parameter_names(func: Node, source: bytes) -> tuple[str, ...]:
+    """Return plain-identifier parameter names in declaration order.
+
+    Destructured and ``this`` parameters are omitted, as the Python adapter
+    omits ``*args``: the field only feeds the delegation rule, which needs
+    plain names.
+    """
+    single = func.child_by_field_name("parameter")
+    if single is not None and single.type == "identifier":
+        return (_text(single, source),)
+    params = func.child_by_field_name("parameters")
+    if params is None:
+        return ()
+    names: list[str] = []
+    for child in params.children:
+        if child.type in ("required_parameter", "optional_parameter"):
+            pattern = child.child_by_field_name("pattern")
+            if pattern is not None and pattern.type == "identifier":
+                names.append(_text(pattern, source))
+    return tuple(names)
+
+
+def _call_is_passthrough(call: Node, source: bytes, parameter_names: tuple[str, ...]) -> bool:
+    """True when `call` is ``f(a, b)`` with a plain callee and the leading
+    parameters passed through unchanged and in order.
+
+    Member callees (``this.f(a)``) are rejected for the same reason the
+    Python rule rejects attribute calls: the target may transform its input.
+    """
+    func = call.child_by_field_name("function")
+    if func is None or func.type != "identifier":
+        return False
+    args = call.child_by_field_name("arguments")
+    if args is None:
+        return not parameter_names
+    passed: list[str] = []
+    for child in args.children:
+        if not child.is_named:
+            continue
+        if child.type != "identifier":
+            return False
+        passed.append(_text(child, source))
+    return tuple(passed) == parameter_names[: len(passed)]
+
+
+def _statements_of(body: Node) -> list[Node]:
+    """Return the direct statements of a block, ignoring directives and comments."""
+    return [c for c in body.children if c.is_named and c.type != "comment" and not _is_directive(c)]
+
+
+def _returned_call(stmt: Node) -> Node | None:
+    """Return the call in ``return f(...)``, or None for anything else."""
+    if stmt.type != "return_statement":
+        return None
+    named = [c for c in stmt.children if c.is_named]
+    return named[0] if len(named) == 1 and named[0].type == "call_expression" else None
+
+
+def _declared_call(stmt: Node, source: bytes) -> tuple[str, Node] | None:
+    """Return ``(name, call)`` for ``const name = f(...)``, else None."""
+    if stmt.type != "lexical_declaration":
+        return None
+    declarators = [c for c in stmt.children if c.type == "variable_declarator"]
+    if len(declarators) != 1:
+        return None
+    name = declarators[0].child_by_field_name("name")
+    value = declarators[0].child_by_field_name("value")
+    if (
+        name is None
+        or value is None
+        or name.type != "identifier"
+        or value.type != "call_expression"
+    ):
+        return None
+    return _text(name, source), value
+
+
+def _classify_delegation(
+    body: Node, source: bytes, parameter_names: tuple[str, ...]
+) -> DelegationKind:
+    """Classify a body as a trivial wrapper, with the Python adapter's meanings.
+
+    An expression-bodied arrow ``(a) => f(a)`` is RETURN_PASSTHROUGH, since
+    it is the same shape as ``return f(a)``. ``await f(a)`` is NONE, as it
+    is in Python, so the two languages share one known gap.
+    """
+    if body.type == "call_expression":
+        ok = _call_is_passthrough(body, source, parameter_names)
+        return DelegationKind.RETURN_PASSTHROUGH if ok else DelegationKind.NONE
+    if body.type != "statement_block":
+        return DelegationKind.NONE
+    stmts = _statements_of(body)
+    if len(stmts) == 1:
+        stmt = stmts[0]
+        call = _returned_call(stmt)
+        if call is not None and _call_is_passthrough(call, source, parameter_names):
+            return DelegationKind.RETURN_PASSTHROUGH
+        if stmt.type == "expression_statement":
+            named = [c for c in stmt.children if c.is_named]
+            if (
+                len(named) == 1
+                and named[0].type == "call_expression"
+                and _call_is_passthrough(named[0], source, parameter_names)
+            ):
+                return DelegationKind.WRAPPER_NO_TRANSFORM
+        return DelegationKind.NONE
+    if len(stmts) == 2:
+        declared = _declared_call(stmts[0], source)
+        returned = [c for c in stmts[1].children if c.is_named]
+        if (
+            declared is not None
+            and stmts[1].type == "return_statement"
+            and len(returned) == 1
+            and returned[0].type == "identifier"
+            and _text(returned[0], source) == declared[0]
+            and _call_is_passthrough(declared[1], source, parameter_names)
+        ):
+            return DelegationKind.ASSIGN_DELEGATE
+    return DelegationKind.NONE
+
+
+def _collect_syntax_errors(tree: Tree, file_path: str) -> list[ParseError]:
+    """Report each ERROR or MISSING node as a SYNTAX error with its line."""
+    errors: list[ParseError] = []
+    stack: list[Node] = [tree.root_node]
+    while stack:
+        node = stack.pop()
+        if node.is_error or node.is_missing:
+            errors.append(
+                ParseError(
+                    kind=ParseErrorKind.SYNTAX,
+                    message=f"tree-sitter parse error at L{node.start_point[0] + 1}",
+                    source_range=_source_range(node, file_path),
+                )
+            )
+        stack.extend(node.children)
+    return errors
+
+
+def _accessor_suffix(method: Node) -> str:
+    """Return ``[getter]`` or ``[setter]`` so an accessor pair gets distinct names."""
+    for child in method.children:
+        if child.type in ("get", "set"):
+            return "[getter]" if child.type == "get" else "[setter]"
+    return ""
+
+
+def _function_target(node: Node, source: bytes) -> tuple[str, Node, Node] | None:
+    """Recognize a named function form and return ``(name, signature, body_owner)``.
+
+    `signature` is the node that carries parameters and a body field, and
+    `body_owner` is the node hashed and ranged as the Function. Returns None
+    for anything that is not a named function: anonymous callbacks, bodiless
+    overload signatures and abstract methods.
+    """
+    if node.type in _FUNCTION_DECL_TYPES or node.type == "method_definition":
+        name = node.child_by_field_name("name")
+        if name is None or node.child_by_field_name("body") is None:
+            return None
+        return _text(name, source), node, node
+    if node.type in ("variable_declarator", "public_field_definition"):
+        name = node.child_by_field_name("name")
+        value = node.child_by_field_name("value")
+        if name is None or value is None or value.type not in _FUNCTION_VALUE_TYPES:
+            return None
+        if name.type not in ("identifier", "property_identifier"):
+            return None
+        return _text(name, source), value, node
+    return None
+
+
+def _build_function(
+    node: Node, source: bytes, file_path: str, enclosing_class: str | None, seen: set[str]
+) -> FunctionDefNode | None:
+    """Project one named function form into a ``FunctionDefNode``, or None.
+
+    Duplicate qualified names (overloads, accessor pairs) get a suffix so
+    the artifact name stays unique, mirroring the Python adapter.
+    """
+    target = _function_target(node, source)
+    if target is None:
+        return None
+    name, signature, owner = target
+    qualified = f"{enclosing_class}.{name}" if enclosing_class else name
+    if node.type == "method_definition":
+        qualified += _accessor_suffix(node)
+    if qualified in seen:
+        qualified = f"{qualified}@L{node.start_point[0] + 1}"
+    seen.add(qualified)
+    body = signature.child_by_field_name("body")
+    params = _extract_parameter_names(signature, source)
+    control_flow: list[ControlFlowNode] = []
+    if body is not None:
+        _walk_cfns(body, file_path, 0, control_flow)
+    return FunctionDefNode(
+        name=name,
+        qualified_name=qualified,
+        enclosing_class=enclosing_class,
+        source_range=_source_range(owner, file_path),
+        ast_hash=hash_ast_sexp(str(signature)),
+        parameter_names=params,
+        control_flow=tuple(control_flow),
+        statement_count=_count_statements(body) if body is not None else 0,
+        identifier_names=_collect_identifiers(body, source) if body is not None else (),
+        delegation_kind=(
+            _classify_delegation(body, source, params) if body is not None else DelegationKind.NONE
+        ),
+    )
+
+
+def _collect_functions(
+    tree: Tree, source: bytes, file_path: str
+) -> list[tuple[FunctionDefNode, Node]]:
+    """Walk the tree and return each named Function with its node.
+
+    The walk does not descend into a Function, so nested named functions
+    belong to the enclosing Function exactly as anonymous callbacks do;
+    only module level and class bodies yield Functions.
+    """
+    out: list[tuple[FunctionDefNode, Node]] = []
+    seen: set[str] = set()
+    stack: list[tuple[Node, str | None]] = [(tree.root_node, None)]
+    while stack:
+        node, enclosing = stack.pop()
+        fn = _build_function(node, source, file_path, enclosing, seen)
+        if fn is not None:
+            out.append((fn, node))
+            continue
+        child_scope = enclosing
+        if node.type in _CLASS_TYPES:
+            name = node.child_by_field_name("name")
+            if name is not None:
+                child_scope = _text(name, source)
+        stack.extend((child, child_scope) for child in reversed(node.children))
+    return out
+
+
+def _collect_classes(
+    tree: Tree, source: bytes, file_path: str, functions: tuple[FunctionDefNode, ...]
+) -> list[ClassDefNode]:
+    """Return each class and abstract class with its method qualified names."""
+    methods: dict[str, list[str]] = {}
+    for fn in functions:
+        if fn.enclosing_class is not None:
+            methods.setdefault(fn.enclosing_class, []).append(fn.qualified_name)
+    out: list[ClassDefNode] = []
+    stack: list[Node] = [tree.root_node]
+    while stack:
+        node = stack.pop()
+        if node.type in _CLASS_TYPES:
+            name_node = node.child_by_field_name("name")
+            if name_node is not None:
+                name = _text(name_node, source)
+                out.append(
+                    ClassDefNode(
+                        name=name,
+                        source_range=_source_range(node, file_path),
+                        ast_hash=hash_ast_sexp(str(node)),
+                        method_qualified_names=tuple(methods.get(name, ())),
+                    )
+                )
+        stack.extend(reversed(node.children))
+    return out
+
+
+def _callee_name(func: Node, source: bytes) -> str | None:
+    """Return the called name: an identifier, or the property of a member access."""
+    if func.type == "identifier":
+        return _text(func, source)
+    if func.type == "member_expression":
+        prop = func.child_by_field_name("property")
+        if prop is not None:
+            return _text(prop, source)
+    return None
+
+
+def _collect_call_sites(
+    tree: Tree, source: bytes, file_path: str, fn_with_nodes: list[tuple[FunctionDefNode, Node]]
+) -> list[CallSiteNode]:
+    """Return every call site, resolved when its callee is defined in this file.
+
+    Unlike the Python adapter this walks from the tree root, so module-level
+    calls are found even when the file defines no Function. A call is
+    attributed to the smallest Function whose byte range contains it.
+    """
+    ranges = [(n.start_byte, n.end_byte, fn.qualified_name) for fn, n in fn_with_nodes]
+    top_level = {fn.name for fn, _ in fn_with_nodes if fn.enclosing_class is None}
+    class_methods: dict[str, set[str]] = {}
+    class_of: dict[str, str | None] = {}
+    for fn, _ in fn_with_nodes:
+        class_of[fn.qualified_name] = fn.enclosing_class
+        if fn.enclosing_class is not None:
+            class_methods.setdefault(fn.enclosing_class, set()).add(fn.name)
+
+    out: list[CallSiteNode] = []
+    stack: list[Node] = [tree.root_node]
+    while stack:
+        node = stack.pop()
+        stack.extend(reversed(node.children))
+        if node.type != "call_expression":
+            continue
+        func = node.child_by_field_name("function")
+        callee = _callee_name(func, source) if func is not None else None
+        if callee is None:
+            continue
+        enclosing = min(
+            (r for r in ranges if r[0] <= node.start_byte < r[1]),
+            key=lambda r: r[1] - r[0],
+            default=None,
+        )
+        qualified = enclosing[2] if enclosing else None
+        owner = class_of.get(qualified) if qualified else None
+        resolved = callee in top_level or (
+            owner is not None and callee in class_methods.get(owner, set())
+        )
+        out.append(
+            CallSiteNode(
+                callee_name=callee,
+                source_range=_source_range(node, file_path),
+                enclosing_function=qualified,
+                is_resolved=resolved,
+            )
+        )
+    return out
+
+
+class TypeScriptAdapter:
+    """tree-sitter-typescript adapter, parameterized by grammar.
+
+    One class backs both registered singletons so ``.ts`` and ``.tsx`` cannot
+    drift apart; only the grammar, name and extensions differ. A single
+    parser is built per instance and reused, since constructing a parser per
+    file costs more than parsing a small file. Serves PZA-FR-4 and PZA-FR-5.
+    """
+
+    language: Language = Language.TYPESCRIPT
+    """Every result reports TypeScript, including those parsed with the TSX grammar."""
+
+    def __init__(self, name: str, extensions: tuple[str, ...], grammar: object) -> None:
+        self.name = name
+        self.extensions = extensions
+        self._parser = Parser(TSLanguage(grammar))
+
+    def parse_path(self, path: Path) -> ParseResult:
+        """Read and parse `path`; an ``OSError`` becomes an ``IO`` error result.
+
+        Returning an error rather than raising lets the run skip an
+        unreadable file and continue. Serves PZA-FR-4.
+        """
+        try:
+            source = path.read_bytes()
+        except OSError as exc:
+            return ParseResult(
+                file_path=str(path),
+                language=Language.TYPESCRIPT,
+                functions=(),
+                classes=(),
+                call_sites=(),
+                errors=(ParseError(kind=ParseErrorKind.IO, message=str(exc), source_range=None),),
+            )
+        return self.parse_source(source, str(path))
+
+    def parse_source(self, source: bytes, file_path: str) -> ParseResult:
+        """Parse `source`, keeping partial output when syntax errors exist.
+
+        tree-sitter always returns a tree, so the Function, class and call
+        walks run on whatever was recovered and a malformed file is scored
+        on what parsed. Serves PZA-FR-4 and PZA-FR-5.
+        """
+        tree = self._parser.parse(source)
+        fn_with_nodes = _collect_functions(tree, source, file_path)
+        functions = tuple(fn for fn, _ in fn_with_nodes)
+        return ParseResult(
+            file_path=file_path,
+            language=Language.TYPESCRIPT,
+            functions=functions,
+            classes=tuple(_collect_classes(tree, source, file_path, functions)),
+            call_sites=tuple(_collect_call_sites(tree, source, file_path, fn_with_nodes)),
+            errors=tuple(_collect_syntax_errors(tree, file_path)),
+            line_count=tree.root_node.end_point[0] + 1,
+        )
+
+
+#: Adapter for ``.ts``, ``.mts`` and ``.cts``; uses the TypeScript grammar.
+TYPESCRIPT_ADAPTER = TypeScriptAdapter(
+    "typescript", (".ts", ".mts", ".cts"), tsts.language_typescript()
+)
+
+#: Adapter for ``.tsx``; uses the TSX grammar so JSX parses.
+TSX_ADAPTER = TypeScriptAdapter("tsx", (".tsx",), tsts.language_tsx())

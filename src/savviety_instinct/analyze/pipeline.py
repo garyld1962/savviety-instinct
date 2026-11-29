@@ -97,15 +97,23 @@ def _discover_files(path: Path, suppress: list[str]) -> list[Path]:
     so a newly registered adapter's files are picked up without touching
     discovery. Returns a sorted list for deterministic iteration. `path` may
     be a file (returned as-is unless suppressed or unregistered) or a
-    directory. Serves PZA-FR-3.
+    directory. TypeScript declaration files (names ending ``.d.ts``) are
+    skipped because they hold types only, no executable code to measure;
+    the ``.ts`` suffix alone would otherwise admit them. Serves PZA-FR-3
+    and PZA-FR-6.
     """
     extensions = registered_extensions()
     if path.is_file():
         if _is_suppressed(path, suppress):
             return []
-        return [path] if path.suffix in extensions else []
-    candidates = sorted(p for p in path.rglob("*") if p.suffix in extensions)
+        return [path] if _is_source_file(path, extensions) else []
+    candidates = sorted(p for p in path.rglob("*") if _is_source_file(p, extensions))
     return [p for p in candidates if not _is_suppressed(p, suppress)]
+
+
+def _is_source_file(path: Path, extensions: frozenset[str]) -> bool:
+    """True when `path` has a registered extension and is not a ``.d.ts`` file."""
+    return path.suffix in extensions and not path.name.endswith(".d.ts")
 
 
 def _is_suppressed(path: Path, patterns: list[str]) -> bool:
