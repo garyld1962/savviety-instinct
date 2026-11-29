@@ -20,8 +20,10 @@ from tree_sitter import Language as TSLanguage
 from tree_sitter import Node, Parser, Tree
 
 from savviety_instinct.core.types import Language, SourceRange
+from savviety_instinct.parse.doc_quality import classify_doc_quality
 from savviety_instinct.parse.hashing import hash_ast_sexp
 from savviety_instinct.parse.types import (
+    LOGGING_METHOD_NAMES,
     CallSiteNode,
     ClassDefNode,
     ControlFlowNode,
@@ -503,6 +505,93 @@ def _collect_identifiers(body_node: Node, source: bytes) -> tuple[str, ...]:
     return tuple(out)
 
 
+#: Node types that open a new scope. A handler inside one belongs to that
+#: scope, so the silent-handler walk stops at them.
+_NESTED_SCOPE_TYPES: frozenset[str] = frozenset(
+    {"function_definition", "class_definition", "lambda"}
+)
+
+
+def _count_silent_handlers(body_node: Node, source: bytes) -> int:
+    """Count the ``except`` and ``except*`` handlers under `body_node` that swallow.
+
+    The walk descends into handler bodies, so a silent handler nested in
+    another handler counts too, but stops at nested scopes. Serves PZA-FR-7.
+    """
+    count = 0
+    stack: list[Node] = list(body_node.children)
+    while stack:
+        node = stack.pop()
+        if node.type in _NESTED_SCOPE_TYPES:
+            continue
+        if node.type in ("except_clause", "except_group_clause"):
+            block = _block_of(node)
+            if block is not None and all(
+                _is_silent_statement(stmt, source)
+                for stmt in block.children
+                if stmt.is_named and stmt.type != "comment"
+            ):
+                count += 1
+        stack.extend(node.children)
+    return count
+
+
+def _is_silent_statement(stmt: Node, source: bytes) -> bool:
+    """True when `stmt` lets a caught error vanish without acting on it.
+
+    Allowed: ``pass``, a bare ``...`` or string (Python's empty body), a
+    logging call, and a return of nothing, ``None``, ``False``, ``[]`` or
+    ``{}``. Anything else, ``raise`` and ``sys.exit`` included, means the
+    handler acts on the error. Serves PZA-FR-7.
+    """
+    named = [c for c in stmt.children if c.is_named]
+    if stmt.type == "pass_statement":
+        return True
+    if stmt.type == "return_statement":
+        return not named or (len(named) == 1 and _is_empty_value(named[0]))
+    if stmt.type != "expression_statement" or len(named) != 1:
+        return False
+    expr = named[0]
+    return expr.type in ("ellipsis", "string") or (
+        expr.type == "call" and _is_logging_call(expr, source)
+    )
+
+
+def _is_empty_value(node: Node) -> bool:
+    """True for ``None``, ``False``, ``[]`` and ``{}``."""
+    if node.type in ("none", "false"):
+        return True
+    return node.type in ("list", "dictionary") and not any(c.is_named for c in node.children)
+
+
+def _is_logging_call(call: Node, source: bytes) -> bool:
+    """True for ``print(...)`` and for ``<any>.<logging method>(...)``."""
+    func = call.child_by_field_name("function")
+    if func is None:
+        return False
+    if func.type == "identifier":
+        return _text(func, source) == "print"
+    if func.type == "attribute":
+        attr = func.child_by_field_name("attribute")
+        return attr is not None and _text(attr, source) in LOGGING_METHOD_NAMES
+    return False
+
+
+def _docstring(block: Node, source: bytes) -> str | None:
+    """Return the docstring text of a function or class body, or None.
+
+    Only a plain string as the first statement is a docstring, matching
+    CPython; comments before it are skipped because they are not
+    statements. The quotes and prefix are dropped by joining the
+    ``string_content`` parts. Serves PZA-FR-7.
+    """
+    first = next((c for c in block.children if c.is_named and c.type != "comment"), None)
+    if first is None or not _is_docstring_node(first):
+        return None
+    string = next(c for c in first.children if c.is_named)
+    return "".join(_text(c, source) for c in string.children if c.type == "string_content")
+
+
 def _classify_delegation(
     body_node: Node, source: bytes, parameter_names: tuple[str, ...]
 ) -> DelegationKind:
@@ -763,6 +852,16 @@ def _collect_functions(
                         statement_count=statement_count,
                         identifier_names=identifier_names,
                         delegation_kind=delegation_kind,  # Slice 4b
+                        silent_exception_count=(
+                            _count_silent_handlers(body_node, source)
+                            if body_node is not None
+                            else 0
+                        ),
+                        doc_quality=classify_doc_quality(
+                            _docstring(body_node, source) if body_node is not None else None,
+                            name,
+                            params,
+                        ),
                     ),
                     node,
                 )
@@ -798,12 +897,15 @@ def _collect_classes(
             if name_node is None:
                 continue
             name = _text(name_node, source)
+            class_body = node.child_by_field_name("body")
+            doc = _docstring(class_body, source) if class_body is not None else None
             out.append(
                 ClassDefNode(
                     name=name,
                     source_range=_source_range(node, file_path),
                     ast_hash=hash_ast_sexp(_sexp(node)),
                     method_qualified_names=tuple(method_index.get(name, ())),
+                    doc_quality=classify_doc_quality(doc, name, ()),
                 )
             )
         stack.extend(node.children)

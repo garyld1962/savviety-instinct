@@ -14,6 +14,7 @@ from savviety_instinct.parse.python import PYTHON_ADAPTER
 from savviety_instinct.parse.types import (
     CallSiteNode,
     ClassDefNode,
+    DocQualityKind,
     FunctionDefNode,
     ParseError,
     ParseErrorKind,
@@ -28,6 +29,7 @@ __all__ = [
     "TYPESCRIPT_ADAPTER",
     "CallSiteNode",
     "ClassDefNode",
+    "DocQualityKind",
     "FunctionDefNode",
     "LanguageAdapter",
     "ParseError",

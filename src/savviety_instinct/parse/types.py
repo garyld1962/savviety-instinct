@@ -55,6 +55,33 @@ class DelegationKind(StrEnum):
     WRAPPER_NO_TRANSFORM = "wrapper_no_transform"
 
 
+class DocQualityKind(StrEnum):
+    """How much a Function's or Class's doc comment tells the reader.
+
+    Three values rather than a boolean, because a doc that only restates
+    the symbol's name and parameters (``PARROT``) is no more help than no
+    doc, yet it is a different fix: rewrite it rather than write one.
+    Computed by :func:`savviety_instinct.parse.doc_quality.classify_doc_quality`
+    so both languages share one rule. Serves PZA-FR-7.
+    """
+
+    MISSING = "missing"
+    PARROT = "parrot"
+    REASONED = "reasoned"
+
+
+LOGGING_METHOD_NAMES: frozenset[str] = frozenset(
+    {"debug", "info", "warning", "warn", "error", "exception", "critical", "fatal", "log"}
+)
+"""Method names that make a call a logging call in a swallowed handler.
+
+Matched on the method name alone, whatever the receiver (``logger``,
+``self.log``, ``this.logger``), because receivers are named freely while
+the standard method names are not. Held here so both adapters apply one
+list. Serves PZA-FR-7.
+"""
+
+
 class ControlFlowNodeKind(StrEnum):
     """Domain-neutral control-flow constructs.
 
@@ -146,6 +173,21 @@ class FunctionDefNode:
     # Defaults to NONE so existing Slice 3/4a tests that construct
     # FunctionDefNode directly don't need to pass this field.
     delegation_kind: DelegationKind = DelegationKind.NONE
+    silent_exception_count: int = 0
+    """Handlers in this body that swallow the error, never negative.
+
+    A handler counts when it neither re-raises, throws nor exits and its
+    body is empty, ``pass``, only logging calls, or a return of an empty
+    value. Handlers inside nested functions are left out, since the
+    nested function, not this one, decides what happens to the error.
+    Serves PZA-FR-7.
+    """
+    doc_quality: DocQualityKind = DocQualityKind.MISSING
+    """The verdict on this Function's docstring or leading doc comment.
+
+    Defaults to ``MISSING`` so constructors written before PZA-FR-7 stay
+    valid. Serves PZA-FR-7.
+    """
 
     @property
     def is_method(self) -> bool:
@@ -171,6 +213,12 @@ class ClassDefNode:
     source_range: SourceRange
     ast_hash: str
     method_qualified_names: tuple[str, ...]
+    doc_quality: DocQualityKind = DocQualityKind.MISSING
+    """The verdict on this Class's docstring or leading doc comment.
+
+    Defaults to ``MISSING`` so constructors written before PZA-FR-7 stay
+    valid. Serves PZA-FR-7.
+    """
 
 
 @dataclass(frozen=True, slots=True)
