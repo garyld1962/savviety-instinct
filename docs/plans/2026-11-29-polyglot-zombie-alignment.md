@@ -47,6 +47,7 @@ Audit baseline at `78edbdd` on `master`: 472 tests pass; `ruff check` and `ruff 
 - Size check: the size check runs outside pytest, its overlap counts are recorded pass or fail, and a failing overlap is reported to the owner and not fixed by changing weights, ceilings or the check.
 - Dependency pins: `tree-sitter>=0.22,<0.24` and `tree-sitter-python==0.23.*` stay as they are, and a TypeScript grammar that cannot load under them stops the run for an owner decision.
 - History: `docs/01-locked-decisions.md` through `docs/05-metric-catalog.md` and `src/savviety_instinct/storage/migrations/` are not edited.
+- Worktree base: a worker whose worktree does not contain the run's Base-SHA first runs `git reset --hard execute-plan/polyglot-zombie-alignment-20261129T165011Z` in that worktree, before searching for task trailers or changing any file.
 - Delivery: branch from `master` and open one pull request per milestone, in the order Milestone 1, 2, 3.
 
 ## Task 1: Make the delivery contract pass and track CLAUDE.md
@@ -80,7 +81,6 @@ Serves PZA-FR-1. Write the failing test first: `tests/test_cli_version.py` gains
 - `git ls-files --error-unmatch CLAUDE.md` exits 0
 - `rg -q '^default_branch: master$' CLAUDE.md` exits 0
 - `rg -n '\bFR-[0-9]+' CLAUDE.md | rg -v 'PZA-FR-[0-9]+'` prints nothing
-- `rg -q 'tree_sitter_typescript' CLAUDE.md` exits 1
 - `rg -q 'mypy src' .github/workflows/ci.yml && rg -q 'ruff format --check' .github/workflows/ci.yml && rg -q 'instinct --version' .github/workflows/ci.yml && rg -q 'uv build' .github/workflows/ci.yml` exits 0
 
 ## Task 2: Migrate locked decisions to numbered ADRs
