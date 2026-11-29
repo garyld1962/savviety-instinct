@@ -125,6 +125,61 @@ def test_statement_count_and_call_sites() -> None:
     assert result.line_count > 1
 
 
+def test_call_to_top_level_function_in_same_file_is_resolved() -> None:
+    """A call to a function the file defines is resolved. Serves PZA-FR-4.
+
+    Every call to ``inner`` is checked, not just one, so a resolver that
+    returned a constant for some call forms would fail here.
+    """
+    result = _ts("delegation.ts")
+    sites = [c for c in result.call_sites if c.callee_name == "inner"]
+    assert len(sites) == 5
+    assert all(c.is_resolved for c in sites)
+
+
+def test_this_method_call_in_same_class_is_resolved() -> None:
+    """``this.audit()`` resolves against the enclosing class's methods. Serves PZA-FR-4."""
+    result = _ts("names.ts")
+    sites = [c for c in result.call_sites if c.callee_name == "audit"]
+    assert [(c.enclosing_function, c.is_resolved) for c in sites] == [("Account.deposit", True)]
+
+
+def test_call_to_name_not_defined_in_file_is_unresolved() -> None:
+    """Calls to names the file does not define stay unresolved. Serves PZA-FR-4.
+
+    Paired with the two resolved tests above, this pins ``is_resolved`` from
+    both sides, so hard-coding it to either value fails the suite.
+    """
+    forms = [c for c in _ts("forms.ts").call_sites if c.callee_name == "fetchBody"]
+    assert [c.is_resolved for c in forms] == [False]
+    names = {c.callee_name: c.is_resolved for c in _ts("names.ts").call_sites}
+    assert names["external"] is False
+    assert names["log"] is False
+
+
+def test_accessor_pair_and_static_instance_clash_get_distinct_names() -> None:
+    """Qualified names stay unique within a class. Serves PZA-FR-4.
+
+    A get/set pair shares one property name and a static and an instance
+    method may share one method name, so the adapter suffixes them with
+    ``[getter]``/``[setter]`` and ``@L<line>``. The line in the suffix is
+    that of the second ``create`` in ``names.ts``.
+    """
+    result = _ts("names.ts")
+    names = [f.qualified_name for f in result.functions]
+    assert names == [
+        "Account.balance[getter]",
+        "Account.balance[setter]",
+        "Account.create",
+        "Account.create@L16",
+        "Account.deposit",
+        "Account.audit",
+    ]
+    assert len(set(names)) == len(names)
+    assert result.classes[0].method_qualified_names == tuple(names)
+    assert result.ok
+
+
 def test_shape_hash_ignores_identifier_and_literal_renames() -> None:
     a = _ts("shapes_a.ts").functions[0]
     b = _ts("shapes_b.ts").functions[0]
