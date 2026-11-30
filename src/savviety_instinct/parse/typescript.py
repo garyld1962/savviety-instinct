@@ -44,7 +44,7 @@ from tree_sitter import Node, Parser, Tree
 from savviety_instinct.core.types import Language, SourceRange
 from savviety_instinct.parse._read import read_and_parse
 from savviety_instinct.parse.doc_quality import classify_doc_quality
-from savviety_instinct.parse.hashing import hash_ast_sexp
+from savviety_instinct.parse.hashing import hash_ast_sexp, sexp_text
 from savviety_instinct.parse.types import (
     LOGGING_METHOD_NAMES,
     CallSiteNode,
@@ -100,6 +100,13 @@ _STATEMENT_NODE_TYPES: frozenset[str] = frozenset(
 #: Node types that are a function value when assigned to a name.
 _FUNCTION_VALUE_TYPES: frozenset[str] = frozenset(
     {"arrow_function", "function_expression", "generator_function"}
+)
+
+#: Node types that name a variable or class field holding a function value.
+#: A computed or string-literal field name is left out, and
+#: ``private_property_identifier`` is the ``#name`` of a private field.
+_FUNCTION_NAME_TYPES: frozenset[str] = frozenset(
+    {"identifier", "property_identifier", "private_property_identifier"}
 )
 
 #: Node types that wrap an expression without changing the value it yields:
@@ -990,6 +997,10 @@ def _function_target(node: Node, source: bytes) -> tuple[str, Node, Node] | None
     its type is checked, so ``const f = (() => {}) as Handler`` is a Function
     like ``const f = () => {}``. The declarator stays the name and range
     owner in both spellings.
+
+    A private field (``#go = () => {}``) is named like any other, and its
+    name keeps the ``#``, as a private method's name already does, so
+    ``#go`` and ``go`` in one class stay two Functions. Serves PZA-FR-5.
     """
     if node.type in _FUNCTION_DECL_TYPES or node.type == "method_definition":
         name = node.child_by_field_name("name")
@@ -1001,7 +1012,7 @@ def _function_target(node: Node, source: bytes) -> tuple[str, Node, Node] | None
         value = _unwrap_transparent(node.child_by_field_name("value"))
         if name is None or value is None or value.type not in _FUNCTION_VALUE_TYPES:
             return None
-        if name.type not in ("identifier", "property_identifier"):
+        if name.type not in _FUNCTION_NAME_TYPES:
             return None
         return _text(name, source), value, node
     return None
@@ -1040,8 +1051,10 @@ def _shape_text(root: Node) -> str:
     and ``a - b`` still match as one shape, as identifiers and literals do.
 
     The walk uses an explicit stack because a long operator chain nests one
-    level per operator and would exhaust Python's recursion limit.
-    Serves PZA-FR-4 and PZA-FR-5.
+    level per operator and would exhaust Python's recursion limit. The
+    s-expression comes from :func:`sexp_text` for the same reason: ``str``
+    on the node recurses natively and a deep enough chain ends the process
+    with SIGSEGV. Serves PZA-FR-4 and PZA-FR-5.
     """
     markers: list[str] = []
     stack: list[Node] = [root]
@@ -1052,7 +1065,7 @@ def _shape_text(root: Node) -> str:
             token = operator.type if operator is not None else "_"
             markers.append(token if token in _BOOLEAN_OPERATORS else "_")
         stack.extend(reversed(node.children))
-    return f"{root} operators: {' '.join(markers)}"
+    return f"{sexp_text(root)} operators: {' '.join(markers)}"
 
 
 def _build_function(
@@ -1152,7 +1165,7 @@ def _collect_classes(
                     ClassDefNode(
                         name=name,
                         source_range=_source_range(node, file_path),
-                        ast_hash=hash_ast_sexp(str(node)),
+                        ast_hash=hash_ast_sexp(sexp_text(node)),
                         method_qualified_names=tuple(methods.get(name, ())),
                         doc_quality=classify_doc_quality(_leading_doc(node, source), name, ()),
                     )

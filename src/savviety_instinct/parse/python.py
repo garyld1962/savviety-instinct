@@ -23,7 +23,7 @@ from tree_sitter import Node, Parser, Tree
 from savviety_instinct.core.types import Language, SourceRange
 from savviety_instinct.parse._read import read_and_parse
 from savviety_instinct.parse.doc_quality import classify_doc_quality
-from savviety_instinct.parse.hashing import hash_ast_sexp
+from savviety_instinct.parse.hashing import hash_ast_sexp, sexp_text
 from savviety_instinct.parse.types import (
     LOGGING_METHOD_NAMES,
     CallSiteNode,
@@ -180,8 +180,12 @@ def _text(node: Node, source: bytes) -> str:
 
 
 def _sexp(node: Node) -> str:
-    """Get the s-expression for a node. tree-sitter >=0.21 uses str(node)."""
-    return str(node)
+    """Return the s-expression for a node, the same text as ``str(node)``.
+
+    Built by :func:`sexp_text` because ``str(node)`` recurses natively and a
+    function with one very deep expression ended the process with SIGSEGV.
+    """
+    return sexp_text(node)
 
 
 def _classify_cfn(node: Node) -> ControlFlowNodeKind | None:

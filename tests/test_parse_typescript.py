@@ -5,7 +5,13 @@ from __future__ import annotations
 from collections import Counter
 from pathlib import Path
 
+import tree_sitter_python
+import tree_sitter_typescript
+from tree_sitter import Language as Grammar
+from tree_sitter import Parser
+
 from savviety_instinct.core.types import Language
+from savviety_instinct.parse.hashing import sexp_text
 from savviety_instinct.parse.python import PYTHON_ADAPTER
 from savviety_instinct.parse.types import (
     ControlFlowNode,
@@ -479,3 +485,42 @@ def test_shape_hash_ties_each_operator_to_its_own_expression() -> None:
     the same tree shape, so a hash that only counted operators would match.
     """
     assert _hash_of_return("pick(a && b, a + b)") != _hash_of_return("pick(a + b, a && b)")
+
+
+def test_sexp_text_matches_tree_sitter_for_every_named_node() -> None:
+    """``sexp_text`` must print what ``str(node)`` prints, or stored hashes change.
+
+    Checked on every named node of every fixture, in all three grammars,
+    plus sources chosen for the special spellings: comments between
+    tokens, ``ERROR`` nodes, ``(MISSING ...)`` and ``(UNEXPECTED ...)``.
+    """
+    fixtures = Path(__file__).parent / "fixtures"
+    grammars = {
+        ".py": tree_sitter_python.language(),
+        ".ts": tree_sitter_typescript.language_typescript(),
+        ".tsx": tree_sitter_typescript.language_tsx(),
+    }
+    sources = [(p.suffix, p.read_bytes()) for p in fixtures.rglob("*") if p.suffix in grammars]
+    sources += [
+        (".ts", b"/*a*/ function /*b*/ f(/*c*/ a, b) /*d*/ { if (a /*e*/ && b) {} else /*f*/ {} }"),
+        (
+            ".ts",
+            b"function f( { if (a { return ] }\nclass { foo( } const = ; let x = 1 +; @@ `a${b",
+        ),
+        (".ts", b"function f(a) { return a + }\nfunction g() { x(; }\n"),
+        (".tsx", b"const a = <div x={1}>{/* c */}<b>t</b></div>; function f() { return <a><</a> }"),
+        (".py", b"def f(a, # c\n  b):\n  return a + b # d\n"),
+        (".py", b"def f(:\n  return )\nclass :\n x = = 3\n  if a b:\n ?? $\n"),
+    ]
+    printed = ""
+    for suffix, source in sources:
+        root = Parser(Grammar(grammars[suffix])).parse(source).root_node
+        printed += str(root)
+        stack = [root]
+        while stack:
+            node = stack.pop()
+            if node.is_named:
+                assert sexp_text(node) == str(node), source[:60]
+            stack.extend(node.children)
+    for spelling in ("(comment)", "(ERROR", "(MISSING", "(UNEXPECTED"):
+        assert spelling in printed

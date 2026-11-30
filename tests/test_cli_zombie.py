@@ -543,3 +543,31 @@ def test_wrapped_function_values_are_scanned(tmp_path: Path) -> None:
         f"{arrow}!",
     ):
         assert _hotspot_names(tmp_path, f"const risk = {value};\n") == ["risk"], value
+
+
+def test_private_arrow_field_and_private_method_are_scanned(tmp_path: Path) -> None:
+    """A ``#name`` arrow field is a Function like a ``#name`` method, ``#`` kept."""
+    source = (
+        f"class A {{\n  #field = (x) => {{ {_EIGHT_IFS} }};\n  #method(x) {{ {_EIGHT_IFS} }}\n}}\n"
+    )
+    assert _hotspot_names(tmp_path, source) == ["A.#field", "A.#method"]
+
+
+def test_one_very_deep_expression_does_not_kill_the_scan(tmp_path: Path) -> None:
+    """A function holding one very deep expression is hashed and scored.
+
+    A chain of 200,000 operators nests one tree level per operator.
+    Printing that tree with ``str(node)`` recursed natively and ended the
+    process with SIGSEGV, which no handler can catch, so a regression shows
+    as the test run dying here and not as a failed assertion. One file per
+    adapter, because each hashed with ``str(node)``.
+    """
+    chain = " + ".join(["a"] * 200_000)
+    (tmp_path / "deep.ts").write_text(f"function deep(a) {{ return {chain}; }}\n")
+    (tmp_path / "deep.py").write_text(f"def deep(a):\n    return {chain}\n")
+
+    data = _json(str(tmp_path))
+
+    assert data["files_scanned"] == 2
+    assert data["files_with_errors"] == 0
+    assert data["functions_scored"] == 2
