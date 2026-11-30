@@ -25,7 +25,4 @@ PZA-FR-14 requires an overlap of 5 or less on all three repositories, and reques
 
 The remedy the PRD names, revisiting weights and ceilings, cannot change the result. Weights and ceilings set the index value. Hotspot order comes from the ranking rule: signals tripped, then cognitive complexity.
 
-The owner's decision is open. No one has accepted the miss yet. The two options are:
-
-1. Accept the miss for this release and record that acceptance here.
-2. Reopen the hotspot ranking rule in a follow-up, then rerun this check against the same pinned commits.
+The owner accepted the miss for this release on 2026-11-30. PZA-FR-14 stays unmet. Reopening the hotspot ranking rule, then rerunning this check against the same pinned commits, is left for a follow-up.

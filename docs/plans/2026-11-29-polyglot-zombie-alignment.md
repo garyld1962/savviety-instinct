@@ -50,6 +50,13 @@ Audit baseline at `78edbdd` on `master`: 472 tests pass; `ruff check` and `ruff 
 - Worktree base: a worker whose worktree does not contain the run's Base-SHA first runs `git reset --hard execute-plan/polyglot-zombie-alignment-20261129T165011Z` in that worktree, before searching for task trailers or changing any file.
 - Delivery: branch from `master` and open one pull request per milestone, in the order Milestone 1, 2, 3.
 
+## Expected Findings
+
+- `docs/size-check.md` — `PZA-FR-14` — the owner accepted the size-check miss for this release on 2026-11-30 (requests overlap 8 against a limit of 5); PZA-FR-14 stays reported as unmet
+- `scripts/size_check.py` — `PZA-FR-14` — the owner accepted the size-check miss for this release on 2026-11-30 (requests overlap 8 against a limit of 5); PZA-FR-14 stays reported as unmet
+- `src/savviety_instinct/report/zombie.py` — `PZA-FR-14` — the owner accepted the size-check miss for this release on 2026-11-30 (requests overlap 8 against a limit of 5); PZA-FR-14 stays reported as unmet
+- `docs/plans/2026-11-29-polyglot-zombie-alignment-traceability.md` — `PZA-FR-14` — the owner accepted the size-check miss for this release on 2026-11-30 (requests overlap 8 against a limit of 5); PZA-FR-14 stays reported as unmet
+
 ## Task 1: Make the delivery contract pass and track CLAUDE.md
 
 ```yaml
