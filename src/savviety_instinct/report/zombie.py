@@ -79,7 +79,9 @@ alongside NPATH would remove those hits, but PZA-FR-8 states the rule
 as "cognitive complexity > 25 or npath > 200" and the PRD keeps the
 seed's thresholds as written and forbids editing the metric. The rule
 therefore stays as specified until the owner revisits it when the
-ceilings are calibrated.
+ceilings are calibrated. Until then such a Function still counts in the
+sub-score and is still listed, and only its hint differs
+(:data:`_NPATH_ONLY_HINT`).
 """
 
 DELEGATION_THRESHOLD: Final = 0.40
@@ -113,6 +115,19 @@ _HINTS: Final[Mapping[str, str]] = MappingProxyType(
     }
 )
 """Remediation hint per hotspot signal, in the order signals are listed."""
+
+_NPATH_ONLY_HINT: Final = (
+    "Check it: its path count is above 200, which a run of ternaries, boolean "
+    "operators or comprehensions reaches without deep branching; split it if "
+    "the paths are real."
+)
+"""Black-hole hint for a Function that trips on NPATH alone.
+
+The rule that lists the Function is unchanged (see
+:data:`NPATH_THRESHOLD`), but "beyond review" would be a false statement
+about a short straight-line function, so the hint says what was measured
+and leaves the verdict to the reader. Serves PZA-FR-9.
+"""
 
 _UNEXPLAINED: Final = frozenset({DocQualityKind.MISSING, DocQualityKind.PARROT})
 """Doc qualities that trip the undocumented-complexity sub-score."""
@@ -302,6 +317,8 @@ class _ScoredFunction:
     """Cognitive complexity, 0 when the metric gave no value."""
     signals: tuple[str, ...]
     """Signals it trips, in :data:`_HINTS` order."""
+    npath_only: bool = False
+    """True when the black-hole signal tripped on NPATH and not on cognitive complexity."""
 
 
 def _clone_hashes(results: Sequence[ParseResult]) -> frozenset[tuple[Language, str]]:
@@ -332,23 +349,28 @@ def _score_function(
 
     The black-hole rule trips on NPATH alone, exactly as PZA-FR-8 writes
     it, so a short function with several ternaries or comprehensions can
-    be listed with the "Split it" hint. :data:`NPATH_THRESHOLD` records
-    why that is not guarded by a cognitive-complexity floor here.
+    be listed as a black hole. :data:`NPATH_THRESHOLD` records why that
+    is not guarded by a cognitive-complexity floor here. Such a Function
+    is marked ``npath_only`` so its hotspot hint does not claim it is
+    beyond review.
     """
     cognitive = _numeric(values.get("cognitive_complexity"))
     npath = _numeric(values.get("npath"))
+    over_cognitive = cognitive is not None and cognitive > COGNITIVE_THRESHOLD
+    over_npath = npath is not None and npath > NPATH_THRESHOLD
     tripped = {
         "swallowed": fn.statement_count >= SWALLOWED_MIN_STATEMENTS
         and fn.silent_exception_count >= 1,
-        "black_hole": (cognitive is not None and cognitive > COGNITIVE_THRESHOLD)
-        or (npath is not None and npath > NPATH_THRESHOLD),
+        "black_hole": over_cognitive or over_npath,
         "clone": (language, fn.ast_hash) in clones,
         "undocumented": cognitive is not None
         and cognitive >= UNDOCUMENTED_MIN_COGNITIVE
         and fn.doc_quality in _UNEXPLAINED,
     }
     signals = tuple(s for s in _HINTS if tripped[s])
-    return _ScoredFunction(fn, language, cognitive or 0.0, signals)
+    return _ScoredFunction(
+        fn, language, cognitive or 0.0, signals, npath_only=over_npath and not over_cognitive
+    )
 
 
 def _file_trips(values: Mapping[str, MetricValue]) -> bool:
@@ -367,9 +389,18 @@ def _hotspot(
     language: Language,
     kind: ArtifactKind,
     signals: tuple[str, ...],
+    *,
+    npath_only: bool = False,
 ) -> Hotspot:
-    """Build a Hotspot whose hint has one sentence per signal."""
-    hint = " ".join(_HINTS[s] for s in signals)
+    """Build a Hotspot whose hint has one sentence per signal.
+
+    `npath_only` swaps the black-hole sentence for
+    :data:`_NPATH_ONLY_HINT`, so the hint never says a Function is beyond
+    review on a path count alone.
+    """
+    hint = " ".join(
+        _NPATH_ONLY_HINT if npath_only and s == "black_hole" else _HINTS[s] for s in signals
+    )
     return Hotspot(file_path, line, qualname, language, kind, signals, hint)
 
 
@@ -539,6 +570,7 @@ def _rank_hotspots(
                 s.language,
                 ArtifactKind.FUNCTION,
                 s.signals,
+                npath_only=s.npath_only,
             ),
         )
         for s in scored

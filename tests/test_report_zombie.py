@@ -463,6 +463,22 @@ def test_hotspot_fields() -> None:
     assert "exception" in hotspot.hint
 
 
+def test_black_hole_hint_does_not_call_an_npath_only_function_beyond_review() -> None:
+    """A Function over the NPATH threshold alone is listed, with a hint that states the measure."""
+    by_npath, by_cognitive, by_both = _fn("paths", 1), _fn("deep", 5), _fn("both", 9)
+    rows = [
+        *_fn_rows(by_npath, cognitive=6, npath=324),
+        *_fn_rows(by_cognitive, cognitive=26, npath=10),
+        *_fn_rows(by_both, cognitive=26, npath=324),
+    ]
+    report = compute([_result("a.py", (by_npath, by_cognitive, by_both))], rows)
+    hints = {h.qualname: h.hint for h in report.hotspots}
+    assert {h.signals for h in report.hotspots} == {("black_hole",)}
+    assert hints["paths"] == zombie._NPATH_ONLY_HINT
+    assert "beyond review" not in hints["paths"]
+    assert hints["deep"] == hints["both"] == zombie._HINTS["black_hole"]
+
+
 # --- report totals ------------------------------------------------------------
 
 
