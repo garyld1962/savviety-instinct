@@ -178,9 +178,11 @@ class FunctionDefNode:
 
     A handler counts when it neither re-raises, throws nor exits and its
     body is empty, ``pass``, only logging calls, or a return of an empty
-    value. Handlers inside nested functions are left out, since the
-    nested function, not this one, decides what happens to the error.
-    Serves PZA-FR-7.
+    value. A handler inside a nested function, callback or class defined
+    in this body counts here too: both adapters walk every node under the
+    body, and nothing under a Function is emitted as a Function of its
+    own, so this is the only count such a handler can reach. Serves
+    PZA-FR-7.
     """
     doc_quality: DocQualityKind = DocQualityKind.MISSING
     """The verdict on this Function's docstring or leading doc comment.
