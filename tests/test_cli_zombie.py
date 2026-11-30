@@ -453,3 +453,30 @@ def test_scan_metrics_count_each_file_once_across_a_tree(tmp_path: Path) -> None
         ("pkg/deep.py", "tangle"),
         ("pkg/svc.py", "Engine.run"),
     ]
+
+
+def test_deeply_nested_file_is_counted_as_an_error_and_does_not_abort_the_scan(
+    tmp_path: Path,
+) -> None:
+    """800 nested ``if`` blocks parse, but exceed the recursion limit in the metric walks.
+
+    The scan must still report the other file, and count the deep one in
+    ``files_with_errors`` without scoring it on partial metrics.
+    """
+    depth = 800
+    deep = (
+        "export function deep(a: number): number {\n"
+        + "if (a) {\n" * depth
+        + "a += 1;\n"
+        + "}\n" * depth
+        + "return a;\n}\n"
+    )
+    (tmp_path / "deep.ts").write_text(deep)
+    (tmp_path / "ok.ts").write_text(TS_SOURCE)
+
+    data = _json(str(tmp_path))
+
+    assert data["files_scanned"] == 2
+    assert data["files_with_errors"] == 1
+    assert data["functions_scored"] == 2
+    assert _sub_score(data, "cognitive_black_holes")["tripped"] == 0
