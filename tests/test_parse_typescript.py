@@ -359,15 +359,21 @@ def test_bare_ampersand_in_jsx_text_is_not_a_syntax_error() -> None:
     assert _kinds(fn.control_flow) == Counter({K.IF: 1})
     # JSX text is not code, so its words must not surface as identifiers.
     assert {"Jerry", "bug", "reports"}.isdisjoint(fn.identifier_names)
+    # Nor do the words after an ``&`` in an attribute string.
+    assert {"sort", "newest", "A"}.isdisjoint(fn.identifier_names)
 
 
 def test_export_type_star_and_typeof_import_are_not_syntax_errors() -> None:
     """``export type *`` and a ``typeof import()`` type argument both parse clean."""
     result = _ts("grammar_gaps/type_forms.ts")
     assert result.ok
-    (fn,) = result.functions
-    assert fn.name == "loadActual"
-    assert "importOriginal" in {c.callee_name for c in result.call_sites}
+    assert [fn.name for fn in result.functions] == ["loadActual", "loadVariants"]
+    # One plain form and three wider ones: an indexed access, a list of two
+    # arguments with a union, and an optional call after a real ``<``.
+    callees = [c.callee_name for c in result.call_sites]
+    assert callees.count("importOriginal") == 4
+    variants = result.functions[1]
+    assert {"smaller", "indexed", "several", "optional"} <= set(variants.identifier_names)
 
 
 def test_real_syntax_error_beside_a_grammar_gap_is_still_reported() -> None:
@@ -378,6 +384,9 @@ def test_real_syntax_error_beside_a_grammar_gap_is_still_reported() -> None:
     broken_compare = b'const m = a < typeof import("./x") > ;\n'
     assert not TYPESCRIPT_ADAPTER.parse_source(broken_compare, "x.ts").ok
     assert not TSX_ADAPTER.parse_source(b"const A = <p>{a & }</p>;\n", "x.tsx").ok
+    # A ``;`` ends the search for the ``<``, so two statements are not joined.
+    two_statements = b'const m = a < 1; import("./x") > ();\n'
+    assert not TYPESCRIPT_ADAPTER.parse_source(two_statements, "x.ts").ok
 
 
 def test_unreadable_path_is_io_error(tmp_path: Path) -> None:

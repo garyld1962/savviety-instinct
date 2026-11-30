@@ -132,12 +132,18 @@ _MAX_REPAIR_PASSES: int = 8
 #: list it closes, so one repair never rescans the whole file.
 _TYPE_ARGUMENT_LOOKBEHIND: int = 512
 
-#: A type-argument list holding one ``typeof import("...")`` query, with
-#: optional ``.member`` accesses, from its ``<`` up to but not including
-#: its ``>``. Anchored at the end so it is matched against the bytes that
-#: lead up to a stray ``>``.
-_TYPEOF_IMPORT_ARGUMENT: re.Pattern[bytes] = re.compile(
-    rb"<\s*typeof\s+import\s*\([^()<>]*\)(?:\s*\.\s*[\w$]+)*\s*\Z"
+#: An import type, ``import("...")``, the one thing the grammar cannot read
+#: inside a call's type arguments. A type-argument list is masked only when
+#: it holds one, so a stray ``>`` with any other cause stays an error.
+_IMPORT_TYPE: re.Pattern[bytes] = re.compile(rb"\bimport\s*\(")
+
+#: The bracket pairs that must balance between a ``<`` and the ``>`` that
+#: closes it.
+_BRACKET_PAIRS: tuple[tuple[bytes, bytes], ...] = (
+    (b"<", b">"),
+    (b"(", b")"),
+    (b"[", b"]"),
+    (b"{", b"}"),
 )
 
 
@@ -779,16 +785,21 @@ def _grammar_gap_spans(tree: Tree, source: bytes) -> list[tuple[int, int, int]]:
     Three valid forms are recognized, each by the shape the grammar gives
     its ERROR node, so an ERROR of any other shape stays a syntax error:
 
-    - A bare ``&`` in JSX text. The ERROR sits among a JSX element's
-      children, or swallowed the opening tag when recovery failed. The
-      ``&`` becomes ``_``, which is ordinary JSX text.
+    - A bare ``&`` in JSX text, or one that touches the next word in a JSX
+      attribute string, such as ``href="?a=1&b=2"``. The ERROR sits among
+      a JSX element's children, inside an attribute's string, or swallowed
+      the opening tag when recovery failed. The ``&`` becomes ``_``, which
+      is ordinary text in both places.
     - ``export type * from`` and ``export type * as ns from``. The ERROR is
       the word ``type`` directly before the star. It becomes spaces, which
       leaves a plain re-export.
-    - ``f<typeof import("./m")>()``. The grammar reads ``<`` as less-than
-      and the ERROR starts at the stray ``>``. The whole type-argument list
-      becomes spaces, which leaves the call. Type arguments are dropped
-      rather than repaired because nothing downstream reads them.
+    - A call whose type arguments hold an import type, such as
+      ``f<typeof import("./m")>()``, ``f<typeof import("./m")["default"]>()``
+      or ``f<import("./m").T, string>?.()``. The grammar reads ``<`` as
+      less-than and the ERROR starts at the stray ``>``. The whole
+      type-argument list becomes spaces, which leaves the call. Type
+      arguments are dropped rather than repaired because nothing
+      downstream reads them.
 
     `source` must be the bytes `tree` was parsed from. Serves PZA-FR-6.
     """
@@ -800,8 +811,16 @@ def _grammar_gap_spans(tree: Tree, source: bytes) -> list[tuple[int, int, int]]:
         if not node.is_error:
             continue
         parent = node.parent
-        in_jsx_text = (parent is not None and parent.type == "jsx_element") or any(
-            child.type == "jsx_opening_element" for child in node.children
+        grandparent = parent.parent if parent is not None else None
+        in_jsx_text = (
+            (parent is not None and parent.type == "jsx_element")
+            or any(child.type == "jsx_opening_element" for child in node.children)
+            or (
+                parent is not None
+                and parent.type == "string"
+                and grandparent is not None
+                and grandparent.type == "jsx_attribute"
+            )
         )
         if in_jsx_text:
             spans.extend(
@@ -823,17 +842,44 @@ def _grammar_gap_spans(tree: Tree, source: bytes) -> list[tuple[int, int, int]]:
         if not node.children or node.children[0].type != ">":
             continue
         closing = node.children[0]
-        # Only a call follows its type arguments with ``(``; without this
-        # check a broken comparison such as ``a < typeof import("m") > ;``
-        # would be masked into valid code.
-        if not source[closing.end_byte : node.end_byte].lstrip().startswith(b"("):
+        # Only a call follows its type arguments with ``(`` or ``?.(``;
+        # without this check a broken comparison such as
+        # ``a < typeof import("m") > ;`` would be masked into valid code.
+        after = source[closing.end_byte : node.end_byte].lstrip()
+        if not after.removeprefix(b"?.").lstrip().startswith(b"("):
             continue
-        match = _TYPEOF_IMPORT_ARGUMENT.search(
-            source, max(0, node.start_byte - _TYPE_ARGUMENT_LOOKBEHIND), node.start_byte
-        )
-        if match is not None:
-            spans.append((match.start(), closing.end_byte, ord(" ")))
+        opening = _type_argument_start(source, closing.start_byte)
+        if opening is not None:
+            spans.append((opening, closing.end_byte, ord(" ")))
     return spans
+
+
+def _type_argument_start(source: bytes, closing: int) -> int | None:
+    """Return the offset of the ``<`` that the ``>`` at `closing` closes.
+
+    Each ``<`` before `closing` is tried, nearest first, and the first one
+    whose text up to `closing` has balanced brackets is the opener. Nearest
+    first matters: an earlier ``<`` on the same line, a comparison for
+    instance, must not be taken for the opener, or the code between the two
+    would be masked away. Brackets are counted, not matched in order, which
+    is enough because the nearest balanced candidate is tried first.
+
+    Returns ``None`` when no opener lies within
+    :data:`_TYPE_ARGUMENT_LOOKBEHIND` bytes, when a ``;`` comes first, or
+    when the list holds no import type. In each case the stray ``>`` has
+    some other cause and stays a syntax error. Serves PZA-FR-6.
+    """
+    floor = max(0, closing - _TYPE_ARGUMENT_LOOKBEHIND)
+    opening = source.rfind(b"<", floor, closing)
+    while opening != -1:
+        # The ``>`` of an arrow in a function type closes nothing.
+        inner = source[opening + 1 : closing].replace(b"=>", b"")
+        if b";" in inner:
+            return None
+        if all(inner.count(left) == inner.count(right) for left, right in _BRACKET_PAIRS):
+            return opening if _IMPORT_TYPE.search(inner) else None
+        opening = source.rfind(b"<", floor, opening)
+    return None
 
 
 def _mask(source: bytes, spans: list[tuple[int, int, int]]) -> bytes:
