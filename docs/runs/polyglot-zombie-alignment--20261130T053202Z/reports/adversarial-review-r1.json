@@ -1,0 +1,118 @@
+{
+  "id": "polyglot-zombie-alignment--20261130T053202Z/adversarial-review/r1",
+  "absence_claims": [
+    {
+      "claim": "No fault found in the half-up index arithmetic or the severity band boundaries (Skeptic and Minimalist both checked).",
+      "surface": "src/savviety_instinct/report/zombie.py"
+    },
+    {
+      "claim": "No fault found in the parrot comparison at exactly 70% overlap (Skeptic checked).",
+      "surface": "src/savviety_instinct/parse/doc_quality.py"
+    },
+    {
+      "claim": "No fault found in `--version`; it matches the `version` subcommand (all three reviewers).",
+      "surface": "src/savviety_instinct/cli/app.py"
+    },
+    {
+      "claim": "No use of raw tree-sitter nodes; the report stays on normalized parse types (Architect and Minimalist).",
+      "surface": "src/savviety_instinct/report/zombie.py"
+    }
+  ],
+  "components": [
+    "Repo config and CI",
+    "Docs and decision records",
+    "Parse adapter core and Python parser",
+    "TypeScript parser",
+    "Zombie signal extraction (doc quality and silent exceptions)",
+    "Analyze pipeline, metrics and rules",
+    "Zombie report",
+    "CLI",
+    "Package-wide standards and guards"
+  ],
+  "considered_rejected": [
+    "None of the reviewer findings was rejected: I reproduced all nine at HEAD (parser probes, and `instinct zombie --format json` for the same-line and overflow cases).",
+    "Severity note on the same-line finding: all three reviewers rated it high, so it maps to critical under the given rule. My own view is that it is narrower than that label suggests, because it needs two functions that share both start and end line, and _resolve.py already documents the corner for Python lambdas."
+  ],
+  "findings": [
+    "F-24",
+    "F-25",
+    "F-11",
+    "F-26",
+    "F-27",
+    "F-28",
+    "F-29",
+    "F-30",
+    "F-16"
+  ],
+  "inspected": [
+    "CLAUDE.md",
+    "pyproject.toml",
+    ".github/workflows/ci.yml",
+    "scripts/size_check.py",
+    "docs/size-check.md",
+    "docs/plans/2026-11-29-polyglot-zombie-alignment-traceability.md",
+    "docs/prds/polyglot-zombie-alignment/PRD.md",
+    "docs/prds/polyglot-zombie-alignment/AERS.md",
+    "docs/prds/polyglot-zombie-alignment/ONTOLOGY.md",
+    "src/savviety_instinct/parse/_read.py",
+    "src/savviety_instinct/parse/adapter.py",
+    "src/savviety_instinct/parse/doc_quality.py",
+    "src/savviety_instinct/parse/hashing.py",
+    "src/savviety_instinct/parse/python.py",
+    "src/savviety_instinct/parse/types.py",
+    "src/savviety_instinct/parse/typescript.py",
+    "src/savviety_instinct/analyze/pipeline.py",
+    "src/savviety_instinct/analyze/persistence.py",
+    "src/savviety_instinct/analyze/rules.py",
+    "src/savviety_instinct/analyze/metrics/_resolve.py",
+    "src/savviety_instinct/analyze/metrics/cognitive.py",
+    "src/savviety_instinct/analyze/metrics/cyclomatic.py",
+    "src/savviety_instinct/analyze/metrics/npath.py",
+    "src/savviety_instinct/analyze/metrics/function_length_bimodality.py",
+    "src/savviety_instinct/analyze/metrics/identifier_quality.py",
+    "src/savviety_instinct/analyze/metrics/max_nesting_depth.py",
+    "src/savviety_instinct/analyze/metrics/median_function_length.py",
+    "src/savviety_instinct/analyze/metrics/statement_count.py",
+    "src/savviety_instinct/analyze/metrics/trivial_delegation_ratio.py",
+    "src/savviety_instinct/core/types.py",
+    "src/savviety_instinct/core/cognitive_rules/typescript.yaml",
+    "src/savviety_instinct/cli/app.py",
+    "src/savviety_instinct/cli/zombie.py",
+    "src/savviety_instinct/report/zombie.py",
+    "src/savviety_instinct/config/loader.py",
+    "src/savviety_instinct/config/models.py",
+    "src/savviety_instinct/graph/builder.py",
+    "src/savviety_instinct/graph/types.py",
+    "src/savviety_instinct/storage/_git.py",
+    "src/savviety_instinct/storage/fingerprint.py",
+    "src/savviety_instinct/storage/interfaces.py",
+    "src/savviety_instinct/storage/run_meta.py",
+    "src/savviety_instinct/storage/sqlite_store.py",
+    "tests/test_analyze_pipeline.py",
+    "tests/test_analyze_rules.py",
+    "tests/test_cli_version.py",
+    "tests/test_cli_zombie.py",
+    "tests/test_docstring_standard.py",
+    "tests/test_no_network.py",
+    "tests/test_parse_adapter.py",
+    "tests/test_parse_doc_quality.py",
+    "tests/test_parse_silent_exceptions.py",
+    "tests/test_parse_typescript.py",
+    "tests/test_parse_typescript_properties.py",
+    "tests/test_report_zombie.py",
+    "tests/test_report_zombie_properties.py",
+    "tests/test_self_audit.py",
+    "tests/integration/test_typescript_metrics.py"
+  ],
+  "not_verified": [
+    "uv.lock",
+    ".gitignore",
+    "tests/fixtures/typescript/** and tests/fixtures/python/zombie/** (not listed by any reviewer as opened)",
+    "tests/test_analyze_persistence.py",
+    "Full test suite, lint and build were not rerun: the Codex reviewers ran only selected tests (144, 258 and 173 passed) with the existing .venv interpreter because the read-only sandbox blocked uv",
+    "Zero-network rule beyond reading tests/test_no_network.py: no reviewer reported an import scan of src/"
+  ],
+  "outcome": "Block",
+  "round": 1,
+  "stage": "Adversarial review"
+}

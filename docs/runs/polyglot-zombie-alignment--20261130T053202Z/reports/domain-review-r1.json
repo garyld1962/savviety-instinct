@@ -1,0 +1,116 @@
+{
+  "id": "polyglot-zombie-alignment--20261130T053202Z/domain-review/r1",
+  "absence_claims": [
+    {
+      "claim": "No network library is imported in the runtime package; the only matches are `subprocess` in storage/_git.py and `socket` in storage/fingerprint.py, both pre-existing files whose diff is docstring-only",
+      "surface": "src/savviety_instinct (rg for imports of httpx, requests, aiohttp, urllib, socket, subprocess, http)"
+    },
+    {
+      "claim": "The zombie scan path contains no file-write call",
+      "surface": "src/savviety_instinct/cli/zombie.py, src/savviety_instinct/report/, src/savviety_instinct/parse/ (rg for open(, write_text, write_bytes, mkdir, unlink)"
+    },
+    {
+      "claim": "No unsafe deserialization or dynamic code execution call is present",
+      "surface": "src/savviety_instinct (rg for eval(, exec(, pickle, yaml.load()"
+    },
+    {
+      "claim": "No threads, async code or shared mutable state across threads: concept/concurrency has nothing to report on these files",
+      "surface": "src/savviety_instinct/cli/zombie.py, src/savviety_instinct/report/zombie.py, src/savviety_instinct/parse/typescript.py"
+    }
+  ],
+  "components": [
+    "Repo config and CI",
+    "Docs and decision records",
+    "Parse adapter core and Python parser",
+    "TypeScript parser",
+    "Zombie signal extraction (doc quality and silent exceptions)",
+    "Analyze pipeline, metrics and rules",
+    "Zombie report",
+    "CLI",
+    "Package-wide standards and guards"
+  ],
+  "considered_rejected": [
+    "PZA-FR-14 is unmet (requests overlap 8 > 5): not raised, because docs/size-check.md and the traceability file disclose it and record the owner's acceptance on 2026-11-30",
+    "JSON `scan_root` carries an absolute path when the user types one, against the cli/zombie.py module docstring's 'no absolute path can leak': not raised, because the plan prescribes that scan_root echoes the argument as typed and the test excludes it on purpose",
+    "`toast.error(...)` or any `<x>.error(...)` in a catch counts as log-only and so as swallowed: not raised, because PZA-FR-7 and LOGGING_METHOD_NAMES define the rule by method name on purpose, the same in both languages",
+    "A passthrough call with zero arguments (`function make(a, b) { return create(); }`) is classed RETURN_PASSTHROUGH: not raised, because the Python adapter on master behaves the same and the TypeScript adapter mirrors it",
+    "Module-level object-literal arrows, `export default function () {}` and class expressions produce no Function or lose their class name: not raised, because the PRD defers anonymous callbacks as Functions",
+    "_collect_call_sites and resolve_function_node are quadratic per file: not raised, because a 3000-function, 15000-call file parsed in 1.3 s and the whole scan took 3.8 s, and the resolver is pre-existing",
+    "`_discover_files` uses rglob and walks node_modules before filtering: not raised, because the previous `rglob('*.py')` walked the same tree, so this is no regression",
+    "`instinct run` skips TypeScript test files and SKIP_DIRS although the PRD lists test skipping as out of scope: not raised, because the PRD line concerns the zombie scan, and the docstring of _is_skipped_by_default states the reason and the cost",
+    "The metric dispatch loop now exists in pipeline.py, persistence.py and cli/zombie.py: not raised on its own, because it is four lines; the discovery duplication is raised instead",
+    "The clone rule checks membership by hash only, not the 5-statement floor per Function: not raised, because equal shape hashes imply equal statement counts",
+    "Enum members (SeverityBand, DocQualityKind, OutputFormat) carry no per-member docstring: not raised, because each class docstring already says what the values mean",
+    "Test functions and test helpers without docstrings: not raised, because the project CLAUDE.md limits the documentation standard to src/savviety_instinct/",
+    "`_walk_node` in typescript.py cites PZA-FR-4 for the anonymous-callback rule, which PZA-FR-5 states: not raised, because the requirement exists and the module cites PZA-FR-5 as well",
+    "CI lint no longer covers scripts/ (`ruff check .` became `ruff check src tests`): not raised, because the new command is the one PZA-FR-1 and CLAUDE.md name, and `ruff check scripts` passes today",
+    "The fixed skip list omits `venv/`, `.tox` and `__pycache__`: not raised, because PZA-FR-10 fixes the list",
+    "README.md does not mention `instinct zombie`: not raised, because README is outside the diff and the listed components, and no acceptance criterion asks for it",
+    "`str(path) if str(path) != \"\" else \".\"` in run_zombie is dead code (a Path never prints as an empty string): not raised, taste only"
+  ],
+  "findings": [
+    "F-8",
+    "F-13",
+    "F-14",
+    "F-15",
+    "F-3",
+    "F-10",
+    "F-16",
+    "F-17",
+    "F-12",
+    "F-18",
+    "F-19",
+    "F-20"
+  ],
+  "inspected": [
+    "docs/prds/polyglot-zombie-alignment/PRD.md (context, read in full)",
+    "docs/plans/2026-11-29-polyglot-zombie-alignment.md (context only, grep for nested-handler, scan_root and test-skip rules)",
+    "src/savviety_instinct/report/zombie.py (read in full)",
+    "src/savviety_instinct/cli/zombie.py (read in full)",
+    "src/savviety_instinct/cli/app.py (diff)",
+    "src/savviety_instinct/parse/typescript.py (read in full)",
+    "src/savviety_instinct/parse/python.py (diff, changed lines)",
+    "src/savviety_instinct/parse/doc_quality.py (read in full)",
+    "src/savviety_instinct/parse/adapter.py (read in full)",
+    "src/savviety_instinct/parse/_read.py (read in full)",
+    "src/savviety_instinct/parse/types.py (diff)",
+    "src/savviety_instinct/analyze/pipeline.py (read in full)",
+    "src/savviety_instinct/analyze/persistence.py (diff)",
+    "src/savviety_instinct/analyze/rules.py (diff)",
+    "src/savviety_instinct/analyze/metrics/cognitive.py (diff)",
+    "src/savviety_instinct/analyze/metrics/_resolve.py (read in full)",
+    "src/savviety_instinct/analyze/metrics/function_length_bimodality.py (diff)",
+    "src/savviety_instinct/core/cognitive_rules/typescript.yaml (read in full)",
+    "scripts/size_check.py (read in full)",
+    "docs/size-check.md (read in full)",
+    "docs/plans/2026-11-29-polyglot-zombie-alignment-traceability.md (read, long lines truncated at 420 characters)",
+    ".github/workflows/ci.yml (read in full)",
+    "pyproject.toml, .gitignore, CLAUDE.md (diff)",
+    "tests/test_cli_zombie.py (lines 40-260)",
+    "tests/test_parse_silent_exceptions.py (lines 150-228)",
+    "tests/test_self_audit.py, tests/test_docstring_standard.py (read in full)",
+    "tests/test_no_network.py (diff and lines 1-60)",
+    "tests/integration/test_typescript_metrics.py (lines 1-80 and 300-368)",
+    "tests/test_parse_typescript_properties.py (lines 20-163)",
+    "Runtime probes: parsed ad-hoc TypeScript and Python snippets through the registered adapters; ran classify_doc_quality on non-Latin text; timed a 3000-function file; ran `uv run instinct zombie src/ --fail-above 19` (exit 0, index 16); ran `uv run ruff check scripts` (clean)",
+    "AST scan of every changed .py file for added functions, classes and constants without a docstring",
+    "rg over src/savviety_instinct for network, subprocess, eval/exec/pickle/yaml.load imports and for file-write calls in cli/zombie.py, report/ and parse/"
+  ],
+  "not_verified": [
+    "Process: no sub-agent tool was available in this session, so the Domains were applied in one pass by a single reviewer, not by separate parallel workers as the skill prescribes",
+    "jev-gate invariant pre-audit (step 2a) was not run",
+    "The full test suite (`uv run pytest`), `uv build` and mypy were not run in this review",
+    "Windows behaviour of `instinct zombie` was reasoned from pathlib semantics, not executed",
+    "tests/test_report_zombie.py, tests/test_report_zombie_properties.py, tests/test_parse_typescript.py, tests/test_parse_doc_quality.py, tests/test_parse_adapter.py, tests/test_analyze_pipeline.py, tests/test_analyze_rules.py, tests/test_analyze_persistence.py, tests/test_cli_version.py: not read (or only partly read); no claim is made about them",
+    "tests/fixtures/typescript/** and tests/fixtures/python/zombie/**: not read; dialect/typescript-types and dialect/typescript-async were not applied to them (they are parser inputs)",
+    "Docstring-only changes in analyze/metrics/* (other than cognitive.py and function_length_bimodality.py), config/*, core/types.py, graph/*, storage/*, and the package __init__.py files: not read line by line; the truth of each retrofitted `[inferred]` rationale was not checked",
+    "uv.lock: not inspected",
+    "docs/decisions/** and docs/runs/**: excluded by the task",
+    "The pre-existing body of src/savviety_instinct/parse/python.py outside the diff hunks (delegation, call sites, identifier collection)",
+    "The grammar-gap masking in typescript.py (_grammar_gap_spans, _type_argument_start) was read but not fuzzed; whether it can mask a real syntax error into valid code was not tested",
+    "README.md was not in the diff; it was only grepped for the word zombie"
+  ],
+  "outcome": "Needs changes",
+  "round": 1,
+  "stage": "Domain review"
+}

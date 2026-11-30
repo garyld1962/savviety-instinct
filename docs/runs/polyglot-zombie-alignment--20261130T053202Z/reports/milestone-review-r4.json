@@ -1,0 +1,64 @@
+{
+  "id": "polyglot-zombie-alignment--20261130T053202Z/milestone-review/r4",
+  "absence_claims": [
+    {
+      "claim": "The walk no longer drops a silent catch inside an anonymous callback that sits in a named Function: four probes (arrow callback, two levels of callbacks, callback in a method, function-expression argument) each counted the handler toward the enclosing Function.",
+      "surface": "src/savviety_instinct/parse/typescript.py: _count_silent_handlers"
+    },
+    {
+      "claim": "No test in this file leaves the anonymous/named split of _is_anonymous_callback unpinned: the always-True mutant fails one test.",
+      "surface": "tests/test_parse_silent_exceptions.py"
+    }
+  ],
+  "components": [
+    "Repo config and CI",
+    "Docs and decision records",
+    "Parse adapter core and Python parser",
+    "TypeScript parser",
+    "Zombie signal extraction (doc quality and silent exceptions)",
+    "Analyze pipeline, metrics and rules",
+    "Zombie report",
+    "CLI",
+    "Package-wide standards and guards"
+  ],
+  "considered_rejected": [
+    "A swallowed catch in a module-level anonymous callback (`export const handler = wrap(async (req, res) => { try {...} catch (e) {} })`) still belongs to no Function (probe: no Function emitted). Not raised against _count_silent_handlers: there is no enclosing Function to count toward, and the callback's statements are not counted either, so the walk and the collector agree. It follows from the rule that an anonymous callback is not a Function.",
+    "A handler in a named nested function (`function inner(){...}` or `const h = () => {...}` inside a Function) counts for no Function (probe: App silent=0, inner not emitted). Not raised: the docstring states this as the plan's rule, and the test pins it.",
+    "A method of an object literal inside a Function stops the silent-handler walk while a `key: function () {}` pair does not (probe counted 2 of 3 handlers). Not raised: it matches _function_target's naming test, which the collector shares, and it is a narrow corner.",
+    "The new callback test could have been too weak to pin the named/anonymous split. Rejected after a mutant run: making _is_anonymous_callback return True for every function value fails test_nested_function_handler_counts_toward_nested_function_only[typescript].",
+    "The Python adapter loses a handler in a nested `def` the same way. Not raised: it is the same stated plan rule, and parse/python.py was not re-read this round."
+  ],
+  "findings": [
+    "F-9",
+    "F-5",
+    "F-10",
+    "F-11",
+    "F-3",
+    "F-12"
+  ],
+  "inspected": [
+    "src/savviety_instinct/parse/typescript.py: _count_silent_handlers, _is_anonymous_callback, _is_silent_statement, _function_target, _build_function, _collect_functions, _collect_classes, _doc_anchor, _leading_doc (read at HEAD and probed through get_adapter('.ts'))",
+    "src/savviety_instinct/analyze/metrics/_resolve.py: resolve_function_node (read; probed end to end with `instinct zombie --format json`)",
+    "src/savviety_instinct/parse/doc_quality.py: _WORD, _words, _echoed_words, classify_doc_quality, _is_parrot (read; probed with Russian and Chinese docs)",
+    "src/savviety_instinct/cli/zombie.py: parse_languages, discover, scan (read)",
+    "src/savviety_instinct/analyze/pipeline.py: build_artifacts lines 212-229 (grep of the file_path assignment only)",
+    "src/savviety_instinct/report/zombie.py: _index_metrics and _sub_score_counts by_file lookups (grep only)",
+    "tests/test_parse_silent_exceptions.py: test_nested_function_handler_counts_toward_nested_function_only, test_function_without_handler_counts_zero, test_anonymous_callback_handler_counts_toward_enclosing_function (read; ran; one mutant run in a temp copy)",
+    "tests/test_cli_zombie.py: the tests added by commit 884552f (read the diff; ran)",
+    ".github/workflows/ci.yml: runs-on line only",
+    "Commits 7d916ad and 884552f (the two commits since the previous review round)",
+    "docs/runs/polyglot-zombie-alignment--20261130T053202Z/receipt.json: read only to recover the text of the earlier findings; not reviewed"
+  ],
+  "not_verified": [
+    "The skill's controller/worker split was not followed: this session has no tool to start worker agents, so one agent applied concept/security, concept/correctness and concept/tests itself.",
+    "The jev-gate invariant pre-audit (skill step 2a) was not run.",
+    "change_kind.py was not run; every file listed here was treated as code. concept/skill-prose was not applied (no skill prose file was looked for in the diff).",
+    "concept/security over the whole diff: only cli/zombie.py discover/scan and the two newest commits were read with that lens this round. Repo config and CI (.github/workflows/ci.yml beyond one line, pyproject.toml, uv.lock, .gitignore, CLAUDE.md) were not opened.",
+    "All changed files not named under inspected were not re-read this round, including parse/python.py, parse/adapter.py, parse/types.py, parse/_read.py, analyze/persistence.py, analyze/rules.py, analyze/metrics/*.py other than _resolve.py, core/cognitive_rules/typescript.yaml, cli/app.py, report/zombie.py beyond two greps, storage/**, config/**, graph/**, scripts/size_check.py, docs/size-check.md, the traceability doc, and every test file other than tests/test_parse_silent_exceptions.py and the 884552f part of tests/test_cli_zombie.py.",
+    "The Windows path fault in cli/zombie.py scan was re-derived from the code, not run on Windows.",
+    "The full test suite was run only inside a mutated temp copy (845 passed, 1 failed as intended); on the real tree only tests/test_parse_silent_exceptions.py, tests/test_cli_zombie.py and tests/test_parse_typescript.py were run (102 passed). Lint and mypy were not run."
+  ],
+  "outcome": "Approve",
+  "round": 4,
+  "stage": "Milestone review"
+}
