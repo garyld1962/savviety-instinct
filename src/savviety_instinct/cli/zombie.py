@@ -29,9 +29,11 @@ from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
 
-from savviety_instinct.analyze.pipeline import SKIP_DIRS
+from savviety_instinct.analyze import METRICS_REGISTRY
+from savviety_instinct.analyze.pipeline import SKIP_DIRS, build_artifacts
 from savviety_instinct.core.types import AnalysisContext, Language
-from savviety_instinct.report.zombie import ZombieReport
+from savviety_instinct.parse.adapter import get_adapter
+from savviety_instinct.report.zombie import ZombieReport, compute
 
 _HEURISTIC_NOTE: Final = "Heuristic: the Zombie Index is a ranking aid, not a verdict."
 
@@ -103,14 +105,8 @@ def scan(root: Path, scan_root: str, languages: frozenset[Language], top: int) -
 
     A file that cannot be read is skipped and noted on stderr, not fatal. A
     file with syntax errors is still measured on what parsed and counted in
-    ``files_with_errors``. Imports are local because the analysis layers
-    load tree-sitter, which ``--help`` does not need. Serves PZA-FR-10 and PZA-FR-11.
+    ``files_with_errors``. Serves PZA-FR-10 and PZA-FR-11.
     """
-    from savviety_instinct.analyze import METRICS_REGISTRY
-    from savviety_instinct.analyze.pipeline import build_artifacts
-    from savviety_instinct.parse.adapter import get_adapter
-    from savviety_instinct.report.zombie import compute
-
     results = []
     metrics = []
     unreadable = 0
