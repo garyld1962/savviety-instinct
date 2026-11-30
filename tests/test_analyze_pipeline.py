@@ -105,6 +105,45 @@ def test_is_suppressed_matches_leading_doublestar_at_root(
     assert _is_suppressed(path, [pattern]) is expected
 
 
+def test_discover_files_skips_typescript_vendor_generated_and_test_files(
+    tmp_path: Path,
+) -> None:
+    """With no suppress patterns at all, TypeScript dependencies, build
+    output and tests are still left out (review finding F-3)."""
+    kept = ["src/app.ts", "src/view.tsx"]
+    skipped = [
+        "node_modules/pkg/index.ts",
+        ".next/server/page.ts",
+        "dist/app.ts",
+        "build/app.ts",
+        ".venv/lib/x.ts",
+        "src/__tests__/app.ts",
+        "src/app.test.ts",
+        "src/view.spec.tsx",
+    ]
+    for name in kept + skipped:
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("")
+    assert _discover_files(tmp_path, []) == [tmp_path / name for name in kept]
+    assert _discover_files(tmp_path / "src" / "app.test.ts", []) == []
+
+
+def test_discover_files_default_skips_leave_python_files_alone(tmp_path: Path) -> None:
+    """The built-in skips must not change which Python files `instinct run` sees."""
+    names = ["build/gen.py", "node_modules/gyp/gyp.py", "pkg/mod.spec.py", "pkg/mod.py"]
+    for name in names:
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("")
+    assert _discover_files(tmp_path, []) == sorted(tmp_path / name for name in names)
+
+
+def test_discover_files_scans_a_root_named_like_a_skip_directory(tmp_path: Path) -> None:
+    root = tmp_path / "build"
+    root.mkdir()
+    (root / "app.ts").write_text("")
+    assert _discover_files(root, []) == [root / "app.ts"]
+
+
 def test_discover_files_selects_only_registered_extensions(tmp_path: Path) -> None:
     (tmp_path / "a.py").write_text("x = 1\n")
     (tmp_path / "b.rs").write_text("fn main() {}\n")

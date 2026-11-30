@@ -6,7 +6,9 @@ registry, computes metrics in memory and hands both to
 ``.instinct/`` directory, config file or git checkout, and it writes no
 file, so it is safe to run on any tree, including a read-only one. The
 ``instinct run`` suppress list is deliberately not used: a fixed skip list
-(:data:`SKIP_DIRS`) keeps the scan free of configuration. Files are parsed
+(:data:`~savviety_instinct.analyze.pipeline.SKIP_DIRS`, the same one
+``instinct run`` applies to non-Python files) keeps the scan free of
+configuration. Files are parsed
 from bytes read here, under their scan-root-relative path, so every path
 in the report is relative with forward slashes and no absolute path can
 leak into output that is compared across machines. Serves PZA-FR-10,
@@ -27,11 +29,9 @@ from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
 
+from savviety_instinct.analyze.pipeline import SKIP_DIRS
 from savviety_instinct.core.types import AnalysisContext, Language
 from savviety_instinct.report.zombie import ZombieReport
-
-SKIP_DIRS: Final = frozenset({"node_modules", ".next", "dist", "build", ".venv"})
-"""Directory names never entered; they hold dependencies or generated output."""
 
 _HEURISTIC_NOTE: Final = "Heuristic: the Zombie Index is a ranking aid, not a verdict."
 

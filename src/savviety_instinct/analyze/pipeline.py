@@ -4,7 +4,10 @@ Arch §5.3. Slice 3: single-threaded, synchronous, no storage writes. Yields
 `(Artifact, MetricValue)` tuples for CLI consumers. Parse errors are soft —
 file skipped, logged to stderr, counted in summary. Non-parse errors
 propagate. Each file is routed to its adapter by extension through
-the registry. Serves FR-5, FR-7, NFR-10 and PZA-FR-3.
+the registry. Files of languages other than Python also pass a built-in
+skip list (:data:`SKIP_DIRS` and the test-file names), because the
+configurable suppress defaults were written for Python only. Serves FR-5,
+FR-7, NFR-10 and PZA-FR-3.
 """
 
 from __future__ import annotations
@@ -14,6 +17,7 @@ import sys
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Final
 
 from savviety_instinct.config.models import InstinctConfig
 from savviety_instinct.core.types import (
@@ -26,6 +30,19 @@ from savviety_instinct.core.types import (
 from savviety_instinct.parse.adapter import get_adapter, registered_extensions
 from savviety_instinct.parse.hashing import hash_ast_sexp
 from savviety_instinct.parse.types import FunctionDefNode, ParseResult
+
+SKIP_DIRS: Final = frozenset({"node_modules", ".next", "dist", "build", ".venv"})
+"""Directory names that hold dependencies or generated output, never source to measure.
+
+The one skip list shared by ``instinct run`` discovery here and the
+``instinct zombie`` scan in ``cli/zombie.py``, so the two cannot drift.
+"""
+
+_TEST_DIR: Final = "__tests__"
+"""Directory name that holds test files by TypeScript convention."""
+
+_TEST_STEM_SUFFIXES: Final = (".test", ".spec")
+"""Endings of a test file's stem by TypeScript convention, as in ``a.test.ts``."""
 
 
 @dataclass
@@ -116,16 +133,45 @@ def _discover_files(path: Path, suppress: list[str]) -> list[Path]:
     be a file (returned as-is unless suppressed or unregistered) or a
     directory. TypeScript declaration files (names ending ``.d.ts``) are
     skipped because they hold types only, no executable code to measure;
-    the ``.ts`` suffix alone would otherwise admit them. Serves PZA-FR-3
-    and PZA-FR-6.
+    the ``.ts`` suffix alone would otherwise admit them. Files of languages
+    other than Python must also pass :func:`_is_skipped_by_default`; a file
+    given as `path` has no directory below the scan root, so only its name
+    is checked. Serves PZA-FR-3 and PZA-FR-6.
     """
     extensions = registered_extensions()
     if path.is_file():
-        if _is_suppressed(path, suppress):
+        if _is_suppressed(path, suppress) or _is_skipped_by_default(path, path.parent):
             return []
         return [path] if _is_source_file(path, extensions) else []
     candidates = sorted(p for p in path.rglob("*") if _is_source_file(p, extensions))
-    return [p for p in candidates if not _is_suppressed(p, suppress)]
+    return [
+        p
+        for p in candidates
+        if not _is_suppressed(p, suppress) and not _is_skipped_by_default(p, path)
+    ]
+
+
+def _is_skipped_by_default(path: Path, root: Path) -> bool:
+    """True when a non-Python file is a test file or sits in a :data:`SKIP_DIRS` directory.
+
+    The suppress defaults in ``config/models.py`` name Python test files
+    only and know nothing of ``node_modules`` or ``.next``, so without this
+    check ``instinct run`` on a TypeScript project would analyse and store
+    its dependencies, build output and tests. The check is built in, not
+    added to the suppress defaults, and exempts ``.py`` files, so the
+    discovery of Python files is exactly what it was before other languages
+    were registered: a Python project's output and stored data do not
+    change. The cost is that ``suppress: []`` does not opt a TypeScript
+    file back in. Only directories below `root` are tested, matching the
+    ``instinct zombie`` walk, so a scan root that is itself named ``build``
+    is still scanned. Serves PZA-FR-3.
+    """
+    if path.suffix == ".py":
+        return False
+    if path.stem.endswith(_TEST_STEM_SUFFIXES):
+        return True
+    directories = path.relative_to(root).parts[:-1]
+    return any(d in SKIP_DIRS or d == _TEST_DIR for d in directories)
 
 
 def _is_source_file(path: Path, extensions: frozenset[str]) -> bool:
