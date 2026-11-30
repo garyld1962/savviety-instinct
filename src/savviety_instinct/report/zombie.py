@@ -26,7 +26,13 @@ from types import MappingProxyType
 from typing import Final
 
 from savviety_instinct import __version__
-from savviety_instinct.core.types import Artifact, ArtifactKind, Language, MetricValue
+from savviety_instinct.core.types import (
+    Artifact,
+    ArtifactKind,
+    Language,
+    MetricValue,
+    SourceRange,
+)
 from savviety_instinct.parse.types import (
     ClassDefNode,
     DocQualityKind,
@@ -280,35 +286,36 @@ def _numeric(value: MetricValue | None) -> int | float | None:
     return value.value
 
 
-def _function_key(
-    file_path: str, line_start: int, line_end: int, name: str, scope: str | None
-) -> tuple[str, int, int, str, str | None]:
+_FunctionKey = tuple[SourceRange, str, str | None]
+"""A Function's source range, bare name and enclosing class."""
+
+
+def _function_key(rng: SourceRange, name: str, scope: str | None) -> _FunctionKey:
     """Key that joins a Function to its metric rows.
 
     The stored-artifact pipeline names a Function by its bare name and
     enclosing class, so the key adds the source range to tell apart
-    same-named Functions in one file.
+    same-named Functions in one file. The range carries the start column,
+    so same-named Functions on one line get separate rows too.
     """
-    return (file_path, line_start, line_end, name, scope)
+    return (rng, name, scope)
 
 
 def _index_metrics(
     metrics: Iterable[tuple[Artifact, MetricValue]],
 ) -> tuple[
-    dict[tuple[str, int, int, str, str | None], dict[str, MetricValue]],
+    dict[_FunctionKey, dict[str, MetricValue]],
     dict[str, dict[str, MetricValue]],
 ]:
     """Split metric rows into per-Function and per-file lookups by metric id."""
-    by_function: dict[tuple[str, int, int, str, str | None], dict[str, MetricValue]] = {}
+    by_function: dict[_FunctionKey, dict[str, MetricValue]] = {}
     by_file: dict[str, dict[str, MetricValue]] = {}
     for artifact, value in metrics:
         rng = artifact.source_range
         if artifact.kind is ArtifactKind.MODULE:
             by_file.setdefault(rng.file_path, {})[value.metric_id] = value
         elif artifact.kind is ArtifactKind.FUNCTION:
-            key = _function_key(
-                rng.file_path, rng.line_start, rng.line_end, artifact.name, artifact.enclosing_scope
-            )
+            key = _function_key(rng, artifact.name, artifact.enclosing_scope)
             by_function.setdefault(key, {})[value.metric_id] = value
     return by_function, by_file
 
@@ -458,7 +465,7 @@ def compute(
 
 def _score_functions(
     results: Sequence[ParseResult],
-    by_function: Mapping[tuple[str, int, int, str, str | None], Mapping[str, MetricValue]],
+    by_function: Mapping[_FunctionKey, Mapping[str, MetricValue]],
     clones: frozenset[tuple[Language, str]],
 ) -> list[_ScoredFunction]:
     """Score every Function in `results` against its own metric rows.
@@ -469,10 +476,7 @@ def _score_functions(
     scored: list[_ScoredFunction] = []
     for r in results:
         for fn in r.functions:
-            rng = fn.source_range
-            key = _function_key(
-                rng.file_path, rng.line_start, rng.line_end, fn.name, fn.enclosing_class
-            )
+            key = _function_key(fn.source_range, fn.name, fn.enclosing_class)
             scored.append(_score_function(fn, r.language, by_function.get(key, {}), clones))
     return scored
 

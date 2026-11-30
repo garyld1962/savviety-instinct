@@ -83,11 +83,20 @@ class SourceRange:
     [inferred] Kept apart from ``Artifact.ast_hash`` because location is
     per-occurrence: the same shape can appear at many ranges and still
     dedupe to one stored artifact. Serves FR-13.
+
+    ``col_start`` is the 0-based column of the first character. Lines alone
+    are not an identity: two functions written on one line share a line
+    span, and a lookup by lines gave both the first one's metrics (ordinary
+    in TypeScript: accessor pairs, object-literal methods, minified code).
+    It defaults to 0 so callers that only know lines keep working, and it
+    is not persisted: stored locations keep file and lines only. Serves
+    FR-13 and PZA-FR-5.
     """
 
     file_path: str
     line_start: int
     line_end: int
+    col_start: int = 0
 
 
 @dataclass(frozen=True, slots=True)

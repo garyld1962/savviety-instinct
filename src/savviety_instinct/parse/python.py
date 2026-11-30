@@ -171,6 +171,7 @@ def _source_range(node: Node, file_path: str) -> SourceRange:
         file_path=file_path,
         line_start=start[0] + 1,  # tree-sitter is 0-indexed; editors are 1-indexed
         line_end=end[0] + 1,
+        col_start=start[1],  # 0-indexed; tells same-line nodes apart
     )
 
 

@@ -485,3 +485,34 @@ def test_deeply_nested_file_is_measured_and_fails_the_gate(tmp_path: Path) -> No
     assert _sub_score(data, "cognitive_black_holes")["tripped"] == 1
     assert ("deep.ts", "deep") in [(h["file_path"], h["qualname"]) for h in data["hotspots"]]
     assert runner.invoke(app, ["zombie", str(tmp_path), "--fail-above", "1"]).exit_code == 1
+
+
+_EIGHT_IFS = " ".join(["if (x) { w(); }"] * 8)
+
+
+def _hotspot_names(tmp_path: Path, source: str) -> list[str]:
+    """Scan one TypeScript file and return the qualified names of its hotspots."""
+    (tmp_path / "a.ts").write_text(source, encoding="utf-8")
+    result = runner.invoke(app, ["zombie", str(tmp_path), "--format", "json"])
+    assert result.exit_code == 0, result.output
+    return [h["qualname"] for h in json.loads(result.stdout)["hotspots"] if h["kind"] == "function"]
+
+
+def test_same_line_functions_with_different_names_keep_their_own_metrics(tmp_path: Path) -> None:
+    """A complex function after a trivial one on the same line is still a black hole."""
+    source = f"function innocent() {{ return 0; }} function risk(x) {{ {_EIGHT_IFS} }}\n"
+    assert _hotspot_names(tmp_path, source) == ["risk"]
+
+
+def test_same_line_accessor_pair_keeps_its_own_metrics(tmp_path: Path) -> None:
+    """A one-line get/set pair shares name, class and lines; the column tells them apart."""
+    source = f"class C {{ get v() {{ return 0; }} set v(x) {{ {_EIGHT_IFS} }} }}\n"
+    names = _hotspot_names(tmp_path, source)
+    assert len(names) == 1 and names[0].startswith("C.v")
+
+
+def test_same_line_same_name_methods_keep_their_own_metrics(tmp_path: Path) -> None:
+    """Two object-literal methods named alike on one line do not share metrics."""
+    source = f"const o = {{ m() {{ return 0; }} }}; const p = {{ m(x) {{ {_EIGHT_IFS} }} }};\n"
+    names = _hotspot_names(tmp_path, source)
+    assert len(names) == 1 and names[0].startswith("m")

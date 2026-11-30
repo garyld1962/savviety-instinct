@@ -142,11 +142,15 @@ _BRACKET_PAIRS: tuple[tuple[bytes, bytes], ...] = (
 
 
 def _source_range(node: Node, file_path: str) -> SourceRange:
-    """Convert tree-sitter's 0-indexed rows to the 1-indexed rows editors show."""
+    """Convert tree-sitter's 0-indexed rows to the 1-indexed rows editors show.
+
+    The start column is kept 0-indexed; it only tells same-line nodes apart.
+    """
     return SourceRange(
         file_path=file_path,
         line_start=node.start_point[0] + 1,
         line_end=node.end_point[0] + 1,
+        col_start=node.start_point[1],
     )
 
 
@@ -1025,7 +1029,10 @@ def _build_function(
     if node.type == "method_definition":
         qualified += _accessor_suffix(node)
     if qualified in seen:
-        qualified = f"{qualified}@L{node.start_point[0] + 1}"
+        by_line = f"{qualified}@L{node.start_point[0] + 1}"
+        # A third same-named function on one line would repeat the line
+        # suffix, so fall back to line and column, which cannot repeat.
+        qualified = by_line if by_line not in seen else f"{by_line}C{node.start_point[1]}"
     seen.add(qualified)
     body = signature.child_by_field_name("body")
     params = _extract_parameter_names(signature, source)
