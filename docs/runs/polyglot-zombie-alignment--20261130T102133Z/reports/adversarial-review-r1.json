@@ -1,0 +1,74 @@
+{
+  "id": "polyglot-zombie-alignment--20261130T102133Z/adversarial-review/r1",
+  "absence_claims": [
+    {
+      "claim": "No remaining same-line function collision was found in the zombie scan path. The lead scanned: three same-named object-literal methods on one line, `const p = () => 1, q = function...` in one declaration, a one-line get/set/get accessor trio, same-name overload signatures followed by the implementation on one line, a static/instance same-name pair, a function after a tab, a function after a multi-byte character, and CRLF line endings. Each complex function was scored with its own metrics and each got a distinct qualified name (third duplicate became `m@L1C77`).",
+      "surface": "src/savviety_instinct/analyze/metrics/_resolve.py, src/savviety_instinct/report/zombie.py, src/savviety_instinct/parse/typescript.py (_build_function, _source_range)"
+    },
+    {
+      "claim": "The three same-line reproductions (different names, accessor pair, same-name methods) are covered by tests and pass at HEAD.",
+      "surface": "tests/test_cli_zombie.py"
+    }
+  ],
+  "components": [
+    "Repo config and CI",
+    "Docs and decisions",
+    "Package-wide source and repo-wide guard tests",
+    "Parse core (adapter, types, Python parser)",
+    "Parse doc quality",
+    "TypeScript parser",
+    "Analyze metrics and rules",
+    "Analyze pipeline and persistence",
+    "Zombie report",
+    "CLI",
+    "Size check script"
+  ],
+  "considered_rejected": [
+    "persistence._file_location drops col_start, so two same-line, same-name, same-shape functions store identical locations (Skeptic, Architect; medium): rejected. The head commit states the column is deliberately not persisted, the two functions already share one stored artifact because their shape hash is equal, and adding a column needs a storage migration that is outside this change.",
+    "Column fix leaves wrong metrics cached by the previous resolver eligible for reuse via try_dormant_shortcut (Architect; medium): rejected. The line-only TypeScript resolver existed only on intermediate commits of this unmerged branch; on master the adapter is Python-only, where two functions cannot share a line, so no released cache holds the wrong values.",
+    "test_public_surface_is_reasoned accepts a citation-only docstring and does not assert [inferred] markers (Skeptic; medium): rejected. Citation forcing REASONED is a specified classifier rule pinned by test_citation_forces_reasoned_at_full_overlap, and which docstrings are retrofitted reasoning is not mechanically decidable.",
+    "SourceRange.col_start docstring says 'column of the first character' while tree-sitter gives a byte column (lead observation): rejected as a finding. The column is used only to tell same-line nodes apart and is never shown or stored, so the difference changes no result."
+  ],
+  "findings": [
+    "F-1",
+    "F-2",
+    "F-3",
+    "F-4",
+    "F-5",
+    "F-6"
+  ],
+  "inspected": [
+    "Reviewer CLI: codex exec (codex-cli 0.172.0, read-only sandbox), three lenses: Skeptic, Architect, Minimalist; all three output files present and non-empty. The reviewers could not run code (uv cache is read-only in their sandbox), so the lead reproduced each accepted finding with `uv run instinct zombie` on temp files under /tmp.",
+    "src/savviety_instinct/parse/{_read,adapter,doc_quality,hashing,python,types,typescript}.py",
+    "src/savviety_instinct/core/types.py",
+    "src/savviety_instinct/core/cognitive_rules/typescript.yaml",
+    "src/savviety_instinct/analyze/{pipeline,persistence,rules}.py",
+    "src/savviety_instinct/analyze/metrics/{_resolve,cognitive,cyclomatic,function_length_bimodality,identifier_quality,max_nesting_depth,median_function_length,npath,statement_count,trivial_delegation_ratio}.py",
+    "src/savviety_instinct/cli/{app,zombie}.py",
+    "src/savviety_instinct/report/zombie.py",
+    "src/savviety_instinct/config/{loader,models}.py",
+    "src/savviety_instinct/graph/{builder,types}.py",
+    "src/savviety_instinct/storage/{_git,fingerprint,interfaces,run_meta,sqlite_store}.py",
+    "src/savviety_instinct/**/__init__.py (Skeptic and Architect)",
+    "scripts/size_check.py",
+    "docs/size-check.md",
+    "docs/plans/2026-11-29-polyglot-zombie-alignment-traceability.md",
+    "CLAUDE.md, .gitignore, .github/workflows/ci.yml, pyproject.toml",
+    "tests/test_{analyze_pipeline,analyze_persistence,analyze_rules,cli_version,cli_zombie,docstring_standard,no_network,parse_adapter,parse_doc_quality,parse_silent_exceptions,parse_typescript,parse_typescript_properties,report_zombie,report_zombie_properties,self_audit}.py",
+    "tests/integration/test_typescript_metrics.py",
+    "tests/fixtures/typescript/** (all 13 fixture files)",
+    "HEAD commit 4cb6b4a (SourceRange.col_start): lead read the full source diff and ran same-line reproductions through the CLI",
+    "Lead ran at HEAD: uv run pytest (855 passed), uv run mypy src (clean), uv run ruff check src tests (clean)"
+  ],
+  "not_verified": [
+    "uv.lock (not reviewed)",
+    "tests/fixtures/python/zombie/** and tests/fixtures/typescript/zombie/** (listed in the Zombie report component; no reviewer reported opening them)",
+    "tests/test_parse_python*.py and other pre-existing test files not named in the symbol list",
+    "The stored-data path (`instinct run` with SQLite persistence) was read but not executed; finding on _caller_callee_counts was confirmed only by parsing a file and comparing qualified names against the name the helper rebuilds",
+    "`else /* c */ if (...)` and `as` / `satisfies` wrapped arrows: reported by reviewers from the code path; the lead reproduced only the plain `else /* c */ {}` and double-parenthesis forms",
+    "ruff format --check and uv build were not run"
+  ],
+  "outcome": "Block",
+  "round": 1,
+  "stage": "Adversarial review"
+}
