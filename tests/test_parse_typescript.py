@@ -6,6 +6,7 @@ from collections import Counter
 from pathlib import Path
 
 from savviety_instinct.core.types import Language
+from savviety_instinct.parse.python import PYTHON_ADAPTER
 from savviety_instinct.parse.types import (
     ControlFlowNode,
     ControlFlowNodeKind,
@@ -128,6 +129,33 @@ def test_deep_expression_does_not_exhaust_the_python_stack() -> None:
     assert result.ok
     assert [f.name for f in result.functions] == ["deep"]
     assert _kinds(result.functions[0].control_flow) == Counter({K.IF: 1})
+
+
+def test_python_deep_expression_does_not_exhaust_the_python_stack() -> None:
+    """The Python adapter walks a 3,000-term sum without recursion too.
+
+    This sits beside the TypeScript test because it guards the same
+    failure: a recursive control-flow walk raises ``RecursionError`` on one
+    deep expression and aborts a whole ``instinct zombie`` scan. The depth
+    stays at 3,000 for the reason given there.
+
+    The trailing chain proves the walk still reaches what follows the deep
+    expression, and pins the sibling order the adapter documents: IF, the
+    IF condition's boolean sequence, then ELIF and ELSE.
+    """
+    terms = " + ".join(["a"] * 3_000)
+    source = f"def deep(a):\n    s = {terms}\n"
+    source += "    if s and a:\n        return s\n    elif a:\n        return a\n"
+    source += "    else:\n        return 0\n"
+    result = PYTHON_ADAPTER.parse_source(source.encode(), "deep.py")
+    assert result.ok
+    assert [f.name for f in result.functions] == ["deep"]
+    assert [node.kind for node in result.functions[0].control_flow] == [
+        K.IF,
+        K.BOOLEAN_SEQUENCE,
+        K.ELIF,
+        K.ELSE,
+    ]
 
 
 def test_long_else_if_chain_does_not_exhaust_the_python_stack() -> None:
