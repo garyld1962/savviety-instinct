@@ -392,3 +392,41 @@ def test_real_syntax_error_beside_a_grammar_gap_is_still_reported() -> None:
 def test_unreadable_path_is_io_error(tmp_path: Path) -> None:
     result = TYPESCRIPT_ADAPTER.parse_path(tmp_path / "missing.ts")
     assert [e.kind for e in result.errors] == [ParseErrorKind.IO]
+
+
+def _hash_of_return(expression: str) -> str:
+    """Return the shape hash of a one-line function that returns `expression`."""
+    source = f"export function pick(a: number, b: number) {{\n  return {expression};\n}}\n"
+    result = TYPESCRIPT_ADAPTER.parse_source(source.encode(), "pick.ts")
+    assert result.ok
+    return result.functions[0].ast_hash
+
+
+def test_shape_hash_tells_boolean_operators_from_arithmetic() -> None:
+    """``a + b`` and ``a && b`` bodies hash differently. Serves PZA-FR-4 and PZA-FR-5.
+
+    tree-sitter prints the same s-expression for every binary expression, so
+    a hash of that text alone gives all four bodies one value although only
+    the boolean ones carry a BOOLEAN_SEQUENCE. Stored metrics are looked up
+    by this hash, so equal hashes would hand one function the other's values.
+    """
+    hashes = {op: _hash_of_return(f"a {op} b") for op in ("+", "&&", "||", "??")}
+    assert len(set(hashes.values())) == 4
+
+
+def test_shape_hash_ignores_which_arithmetic_operator_is_used() -> None:
+    """``a + b``, ``a - b`` and ``a < b`` share one hash. Serves PZA-FR-4.
+
+    No metric reads an arithmetic or comparison operator, so the hash stays
+    blind to them, as it is to identifiers and literals.
+    """
+    assert _hash_of_return("a + b") == _hash_of_return("a - b") == _hash_of_return("a < b")
+
+
+def test_shape_hash_ties_each_operator_to_its_own_expression() -> None:
+    """Swapping two operators between expressions changes the hash. Serves PZA-FR-4.
+
+    ``f(a && b, a + b)`` and ``f(a + b, a && b)`` hold the same operators in
+    the same tree shape, so a hash that only counted operators would match.
+    """
+    assert _hash_of_return("pick(a && b, a + b)") != _hash_of_return("pick(a + b, a && b)")

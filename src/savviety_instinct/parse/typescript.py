@@ -974,13 +974,48 @@ def _function_target(node: Node, source: bytes) -> tuple[str, Node, Node] | None
     return None
 
 
+def _shape_text(root: Node) -> str:
+    """Return the text hashed as a Function's shape: its s-expression plus
+    one marker per binary expression.
+
+    tree-sitter prints only named nodes, and the TypeScript grammar keeps the
+    operator of a ``binary_expression`` as an unnamed token, so ``a + b`` and
+    ``a && b`` print the same s-expression although only the second yields a
+    BOOLEAN_SEQUENCE and so scores differently. Functions that share a hash
+    share stored metric values, so the hash has to see that difference.
+
+    The markers are listed in pre-order, the order in which the s-expression
+    prints the binary expressions, so each marker belongs to exactly one of
+    them. A marker is the operator itself for ``&&``, ``||`` and ``??``, and
+    ``_`` for every other operator: no metric reads an arithmetic or
+    comparison operator, and keeping the hash blind to them lets ``a + b``
+    and ``a - b`` still match as one shape, as identifiers and literals do.
+
+    The walk uses an explicit stack because a long operator chain nests one
+    level per operator and would exhaust Python's recursion limit.
+    Serves PZA-FR-4 and PZA-FR-5.
+    """
+    markers: list[str] = []
+    stack: list[Node] = [root]
+    while stack:
+        node = stack.pop()
+        if node.type == "binary_expression":
+            operator = node.child_by_field_name("operator")
+            token = operator.type if operator is not None else "_"
+            markers.append(token if token in _BOOLEAN_OPERATORS else "_")
+        stack.extend(reversed(node.children))
+    return f"{root} operators: {' '.join(markers)}"
+
+
 def _build_function(
     node: Node, source: bytes, file_path: str, enclosing_class: str | None, seen: set[str]
 ) -> FunctionDefNode | None:
     """Project one named function form into a ``FunctionDefNode``, or None.
 
     Duplicate qualified names (overloads, accessor pairs) get a suffix so
-    the artifact name stays unique, mirroring the Python adapter.
+    the artifact name stays unique, mirroring the Python adapter. The shape
+    hash covers :func:`_shape_text`, not the bare s-expression, so a boolean
+    operator changes it.
     """
     target = _function_target(node, source)
     if target is None:
@@ -1002,7 +1037,7 @@ def _build_function(
         qualified_name=qualified,
         enclosing_class=enclosing_class,
         source_range=_source_range(owner, file_path),
-        ast_hash=hash_ast_sexp(str(signature)),
+        ast_hash=hash_ast_sexp(_shape_text(signature)),
         parameter_names=params,
         control_flow=tuple(control_flow),
         statement_count=_count_statements(body) if body is not None else 0,
