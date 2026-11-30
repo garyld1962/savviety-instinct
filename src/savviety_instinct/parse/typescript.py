@@ -19,12 +19,19 @@ too.
 The swallowed-exception count is the one exception to that rule: a
 ``catch`` inside a nested function or callback is left out of the
 enclosing Function's count, because the nested function, not the
-enclosing one, decides what happens to that error. Serves PZA-FR-4,
+enclosing one, decides what happens to that error.
+
+The pinned grammar (tree-sitter-typescript 0.23) rejects a few forms the
+TypeScript compiler accepts. No newer grammar loads under the pinned
+tree-sitter, so :func:`_parse_tolerating_grammar_gaps` masks the known
+forms and parses again, which keeps valid code out of the syntax errors
+without changing what a real syntax error reports. Serves PZA-FR-4,
 PZA-FR-5, PZA-FR-6 and PZA-FR-7.
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum, auto
@@ -113,6 +120,24 @@ _IDENTIFIER_TYPES: frozenset[str] = frozenset(
 #: scope, so the silent-handler walk stops at them.
 _NESTED_SCOPE_TYPES: frozenset[str] = (
     _FUNCTION_VALUE_TYPES | _FUNCTION_DECL_TYPES | _CLASS_TYPES | {"method_definition", "class"}
+)
+
+#: Most mask-and-reparse passes one file gets. Each pass repairs every gap
+#: the current tree shows, so real files settle in one or two; the bound
+#: only caps the cost of a file that is broken in a way that keeps
+#: exposing new candidates.
+_MAX_REPAIR_PASSES: int = 8
+
+#: How many bytes before a stray ``>`` are searched for the type-argument
+#: list it closes, so one repair never rescans the whole file.
+_TYPE_ARGUMENT_LOOKBEHIND: int = 512
+
+#: A type-argument list holding one ``typeof import("...")`` query, with
+#: optional ``.member`` accesses, from its ``<`` up to but not including
+#: its ``>``. Anchored at the end so it is matched against the bytes that
+#: lead up to a stray ``>``.
+_TYPEOF_IMPORT_ARGUMENT: re.Pattern[bytes] = re.compile(
+    rb"<\s*typeof\s+import\s*\([^()<>]*\)(?:\s*\.\s*[\w$]+)*\s*\Z"
 )
 
 
@@ -748,6 +773,112 @@ def _leading_doc(node: Node, source: bytes) -> str | None:
     return "\n".join(reversed(lines)) if lines else None
 
 
+def _grammar_gap_spans(tree: Tree, source: bytes) -> list[tuple[int, int, int]]:
+    """Return ``(start, end, fill)`` for each ERROR that is a known grammar gap.
+
+    Three valid forms are recognized, each by the shape the grammar gives
+    its ERROR node, so an ERROR of any other shape stays a syntax error:
+
+    - A bare ``&`` in JSX text. The ERROR sits among a JSX element's
+      children, or swallowed the opening tag when recovery failed. The
+      ``&`` becomes ``_``, which is ordinary JSX text.
+    - ``export type * from`` and ``export type * as ns from``. The ERROR is
+      the word ``type`` directly before the star. It becomes spaces, which
+      leaves a plain re-export.
+    - ``f<typeof import("./m")>()``. The grammar reads ``<`` as less-than
+      and the ERROR starts at the stray ``>``. The whole type-argument list
+      becomes spaces, which leaves the call. Type arguments are dropped
+      rather than repaired because nothing downstream reads them.
+
+    `source` must be the bytes `tree` was parsed from. Serves PZA-FR-6.
+    """
+    spans: list[tuple[int, int, int]] = []
+    stack: list[Node] = [tree.root_node]
+    while stack:
+        node = stack.pop()
+        stack.extend(node.children)
+        if not node.is_error:
+            continue
+        parent = node.parent
+        in_jsx_text = (parent is not None and parent.type == "jsx_element") or any(
+            child.type == "jsx_opening_element" for child in node.children
+        )
+        if in_jsx_text:
+            spans.extend(
+                (child.start_byte, child.end_byte, ord("_"))
+                for child in node.children
+                if child.type in ("&", "&&")
+            )
+            continue
+        following = node.next_sibling
+        if (
+            parent is not None
+            and parent.type == "export_statement"
+            and source[node.start_byte : node.end_byte] == b"type"
+            and following is not None
+            and following.type in ("*", "namespace_export")
+        ):
+            spans.append((node.start_byte, node.end_byte, ord(" ")))
+            continue
+        if not node.children or node.children[0].type != ">":
+            continue
+        closing = node.children[0]
+        # Only a call follows its type arguments with ``(``; without this
+        # check a broken comparison such as ``a < typeof import("m") > ;``
+        # would be masked into valid code.
+        if not source[closing.end_byte : node.end_byte].lstrip().startswith(b"("):
+            continue
+        match = _TYPEOF_IMPORT_ARGUMENT.search(
+            source, max(0, node.start_byte - _TYPE_ARGUMENT_LOOKBEHIND), node.start_byte
+        )
+        if match is not None:
+            spans.append((match.start(), closing.end_byte, ord(" ")))
+    return spans
+
+
+def _mask(source: bytes, spans: list[tuple[int, int, int]]) -> bytes:
+    """Overwrite each span of `source` with its fill byte, keeping line breaks.
+
+    The result has the same length and the same line breaks, so every byte
+    offset and row in a tree parsed from it also addresses `source`.
+    """
+    masked = bytearray(source)
+    for start, end, fill in spans:
+        for index in range(start, end):
+            if masked[index] not in b"\r\n":
+                masked[index] = fill
+    return bytes(masked)
+
+
+def _parse_tolerating_grammar_gaps(parser: Parser, source: bytes) -> Tree:
+    """Parse `source`, masking valid forms the pinned grammar rejects.
+
+    tree-sitter cannot tell a grammar gap from a real mistake: both come
+    back as ERROR nodes. Reporting them all made ``instinct run`` skip
+    valid files, and reporting none would hide real syntax errors. So the
+    forms listed in :func:`_grammar_gap_spans` are masked in a copy of the
+    source and the copy is parsed again, until no known gap is left or
+    :data:`_MAX_REPAIR_PASSES` is reached. Repeating matters because
+    repairing one gap can let the parser reach the next.
+
+    The returned tree was parsed from the masked copy, but masking keeps
+    every offset, so callers read names and text from the original
+    `source`. A file that is still broken after masking reports its
+    remaining ERROR nodes as before. Serves PZA-FR-6.
+    """
+    tree = parser.parse(source)
+    masked = source
+    for _ in range(_MAX_REPAIR_PASSES):
+        if not tree.root_node.has_error:
+            break
+        spans = _grammar_gap_spans(tree, masked)
+        if not spans:
+            break
+        masked = _mask(masked, spans)
+        tree = parser.parse(masked)
+    return tree
+
+
 def _collect_syntax_errors(tree: Tree, file_path: str) -> list[ParseError]:
     """Report each ERROR or MISSING node as a SYNTAX error with its line."""
     errors: list[ParseError] = []
@@ -844,9 +975,13 @@ def _collect_functions(
 ) -> list[tuple[FunctionDefNode, Node]]:
     """Walk the tree and return each named Function with its node.
 
-    The walk does not descend into a Function, so nested named functions
-    belong to the enclosing Function exactly as anonymous callbacks do;
-    only module level and class bodies yield Functions.
+    The walk stops at the first named Function on each path and descends
+    through everything else. A named function nested in a Function
+    therefore belongs to that Function, exactly as an anonymous callback
+    does. An anonymous callback or an object literal is not a Function, so
+    the walk passes through it: a named function inside an anonymous
+    module-level callback, and a method of an object literal, each become
+    a Function of their own.
     """
     out: list[tuple[FunctionDefNode, Node]] = []
     seen: set[str] = set()
@@ -987,9 +1122,11 @@ class TypeScriptAdapter:
 
         tree-sitter always returns a tree, so the Function, class and call
         walks run on whatever was recovered and a malformed file is scored
-        on what parsed. Serves PZA-FR-4 and PZA-FR-5.
+        on what parsed. Valid forms the pinned grammar rejects are masked
+        first by :func:`_parse_tolerating_grammar_gaps`, so they do not
+        appear in ``errors``. Serves PZA-FR-4, PZA-FR-5 and PZA-FR-6.
         """
-        tree = self._parser.parse(source)
+        tree = _parse_tolerating_grammar_gaps(self._parser, source)
         fn_with_nodes = _collect_functions(tree, source, file_path)
         functions = tuple(fn for fn, _ in fn_with_nodes)
         return ParseResult(

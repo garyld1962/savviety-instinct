@@ -322,6 +322,36 @@ def test_malformed_file_yields_syntax_error_with_partial_output() -> None:
     assert "good" in {f.name for f in result.functions}
 
 
+def test_bare_ampersand_in_jsx_text_is_not_a_syntax_error() -> None:
+    """The pinned grammar rejects a bare ``&`` in JSX text; the adapter masks it."""
+    result = TSX_ADAPTER.parse_path(FIXTURES / "grammar_gaps" / "jsx_text.tsx")
+    assert result.ok
+    (fn,) = result.functions
+    assert fn.name == "Notice"
+    assert _kinds(fn.control_flow) == Counter({K.IF: 1})
+    # JSX text is not code, so its words must not surface as identifiers.
+    assert {"Jerry", "bug", "reports"}.isdisjoint(fn.identifier_names)
+
+
+def test_export_type_star_and_typeof_import_are_not_syntax_errors() -> None:
+    """``export type *`` and a ``typeof import()`` type argument both parse clean."""
+    result = _ts("grammar_gaps/type_forms.ts")
+    assert result.ok
+    (fn,) = result.functions
+    assert fn.name == "loadActual"
+    assert "importOriginal" in {c.callee_name for c in result.call_sites}
+
+
+def test_real_syntax_error_beside_a_grammar_gap_is_still_reported() -> None:
+    """Masking a known gap must not hide a genuine error or move its line."""
+    source = b"export const A = () => <p>Tom & Jerry</p>;\nfunction broken( {\n"
+    result = TSX_ADAPTER.parse_source(source, "x.tsx")
+    assert [e.source_range.line_start for e in result.errors] == [2]
+    broken_compare = b'const m = a < typeof import("./x") > ;\n'
+    assert not TYPESCRIPT_ADAPTER.parse_source(broken_compare, "x.ts").ok
+    assert not TSX_ADAPTER.parse_source(b"const A = <p>{a & }</p>;\n", "x.tsx").ok
+
+
 def test_unreadable_path_is_io_error(tmp_path: Path) -> None:
     result = TYPESCRIPT_ADAPTER.parse_path(tmp_path / "missing.ts")
     assert [e.kind for e in result.errors] == [ParseErrorKind.IO]
