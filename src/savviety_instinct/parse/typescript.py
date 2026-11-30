@@ -16,13 +16,10 @@ their statements, control flow and identifiers count toward the enclosing
 Function, because the reader of that Function has to understand them
 too.
 
-The swallowed-exception count follows the same rule for anonymous
-callbacks: a ``catch`` inside one counts toward the enclosing Function,
-because the callback is no Function of its own and the handler would
-otherwise be counted nowhere. A ``catch`` inside a nested function that a
-declaration names is left out of the enclosing Function's count, which is
-the plan's rule for nested functions; that nested function is not emitted
-as a Function either, so its handler is counted for no Function.
+The swallowed-exception count follows the same rule: a ``catch`` inside
+an anonymous callback, a nested function or a class defined in a Function
+counts toward the enclosing Function, because nothing under a Function is
+a Function of its own and the handler would otherwise be counted nowhere.
 
 The pinned grammar (tree-sitter-typescript 0.23) rejects a few forms the
 TypeScript compiler accepts. No newer grammar loads under the pinned
@@ -118,14 +115,6 @@ _IDENTIFIER_TYPES: frozenset[str] = frozenset(
     {"identifier", "property_identifier", "shorthand_property_identifier"}
 )
 
-
-#: Node types that open a new scope. A ``catch`` inside one belongs to that
-#: scope, so the silent-handler walk stops at them. The one exception is an
-#: anonymous callback, which :func:`_is_anonymous_callback` picks out: it is
-#: no Function of its own, so the walk passes through it.
-_NESTED_SCOPE_TYPES: frozenset[str] = (
-    _FUNCTION_VALUE_TYPES | _FUNCTION_DECL_TYPES | _CLASS_TYPES | {"method_definition", "class"}
-)
 
 #: Most mask-and-reparse passes one file gets. Each pass repairs every gap
 #: the current tree shows, so real files settle in one or two; the bound
@@ -654,23 +643,20 @@ def _classify_delegation(
 def _count_silent_handlers(body: Node, source: bytes) -> int:
     """Count the ``catch`` clauses under `body` that swallow the error.
 
-    The walk descends into handler bodies, so a silent ``catch`` nested in
-    another handler counts too, but stops at nested scopes.
-
-    An anonymous callback is the exception: the walk descends into it. It
-    never becomes a Function, so stopping there counted its handler for no
-    Function at all, while its statements, control flow and identifiers
-    already count toward the enclosing Function. A nested function with a
-    name still stops the walk, which keeps the plan's rule that a handler
-    inside a nested function does not count toward the outer Function.
+    The walk visits every node under the body, so a silent ``catch``
+    nested in another handler counts, and so does one inside an anonymous
+    callback, a named nested function or a class defined in the body.
+    :func:`_collect_functions` stops at the first named Function on each
+    path, so nothing under a Function is a Function of its own: stopping
+    at a nested scope would count that handler for no Function at all.
+    Its statements already count toward the enclosing Function, and its
+    handlers follow them. The Python adapter applies the same rule.
     Serves PZA-FR-7.
     """
     count = 0
     stack: list[Node] = list(body.children)
     while stack:
         node = stack.pop()
-        if node.type in _NESTED_SCOPE_TYPES and not _is_anonymous_callback(node, source):
-            continue
         if node.type == "catch_clause":
             block = node.child_by_field_name("body")
             if block is not None and all(
@@ -681,22 +667,6 @@ def _count_silent_handlers(body: Node, source: bytes) -> int:
                 count += 1
         stack.extend(node.children)
     return count
-
-
-def _is_anonymous_callback(node: Node, source: bytes) -> bool:
-    """True when `node` is a function value that no declaration gives a name.
-
-    The test is the one :func:`_function_target` applies when Functions are
-    collected: a function value is named only as the value of a variable or
-    class field. Sharing that test keeps the two walks in step, so a
-    callback the collector passes through is one this walk passes through.
-    Serves PZA-FR-7.
-    """
-    if node.type not in _FUNCTION_VALUE_TYPES:
-        return False
-    parent = node.parent
-    target = _function_target(parent, source) if parent is not None else None
-    return target is None or target[1] != node
 
 
 def _is_silent_statement(stmt: Node, source: bytes) -> bool:

@@ -530,25 +530,23 @@ def _collect_identifiers(body_node: Node, source: bytes) -> tuple[str, ...]:
     return tuple(out)
 
 
-#: Node types that open a new scope. A handler inside one belongs to that
-#: scope, so the silent-handler walk stops at them.
-_NESTED_SCOPE_TYPES: frozenset[str] = frozenset(
-    {"function_definition", "class_definition", "lambda"}
-)
-
-
 def _count_silent_handlers(body_node: Node, source: bytes) -> int:
     """Count the ``except`` and ``except*`` handlers under `body_node` that swallow.
 
-    The walk descends into handler bodies, so a silent handler nested in
-    another handler counts too, but stops at nested scopes. Serves PZA-FR-7.
+    The walk visits every node under the body, so a silent handler nested
+    in another handler counts, and so does one inside a nested function or
+    a class defined in the body. :func:`_collect_functions` never emits
+    anything under a Function as a Function of its own, so stopping at a
+    nested scope would count that handler for no Function at all, and a
+    decorator wrapper or closure that swallows errors would be invisible.
+    Its statements already count toward the enclosing Function, and its
+    handlers now follow them. The TypeScript adapter applies the same
+    rule. Serves PZA-FR-7.
     """
     count = 0
     stack: list[Node] = list(body_node.children)
     while stack:
         node = stack.pop()
-        if node.type in _NESTED_SCOPE_TYPES:
-            continue
         if node.type in ("except_clause", "except_group_clause"):
             block = _block_of(node)
             if block is not None and all(

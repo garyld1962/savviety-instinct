@@ -2,8 +2,9 @@
 
 Each case is written once per language so the two adapters are held to
 the same rule: a handler counts when its body is empty, ``pass``, only
-logging calls, or a return of an empty value, and it never counts toward
-the Function that encloses the nested function holding it. Serves PZA-FR-7.
+logging calls, or a return of an empty value, and a handler inside a
+nested function counts toward the Function that encloses it. Serves
+PZA-FR-7.
 """
 
 from __future__ import annotations
@@ -136,13 +137,19 @@ def test_each_silent_handler_adds_one(language: str, source: str) -> None:
 
 
 NESTED_PY = """
-def outer():
-    def inner():
+def outer(fn):
+    def wrapper():
         try:
-            work()
-        except ValueError:
+            return fn()
+        except Exception:
             pass
-    return inner
+    class Local:
+        def method(self):
+            try:
+                work()
+            except ValueError:
+                return None
+    return wrapper
 """
 
 NESTED_TS = """
@@ -157,39 +164,26 @@ function outer() {
 }
 """
 
-HOISTED_PY = """
-def inner():
-    try:
-        work()
-    except ValueError:
-        pass
-"""
-
-HOISTED_TS = """
-function inner() {
-  try { work(); } catch (e) {}
-}
-"""
-
 
 @pytest.mark.parametrize(
-    ("language", "nested", "hoisted"),
+    ("language", "source"),
     [
-        pytest.param("python", NESTED_PY, HOISTED_PY, id="python"),
-        pytest.param("typescript", NESTED_TS, HOISTED_TS, id="typescript"),
+        pytest.param("python", NESTED_PY, id="python"),
+        pytest.param("typescript", NESTED_TS, id="typescript"),
     ],
 )
-def test_nested_function_handler_counts_toward_nested_function_only(
-    language: str, nested: str, hoisted: str
+def test_nested_function_handler_counts_toward_enclosing_function(
+    language: str, source: str
 ) -> None:
-    """A handler in a nested function adds nothing to the outer Function.
+    """A silent handler in a nested function counts for the outer Function.
 
     Neither adapter emits a nested function as a Function of its own, so
-    the nested side is checked by parsing the same function at module
-    level, where it is a Function and its handler counts.
+    the enclosing Function is the only place its handler can be counted.
+    Serves PZA-FR-7.
     """
-    assert _function(_parse(language, nested), "outer").silent_exception_count == 0
-    assert _function(_parse(language, hoisted), "inner").silent_exception_count == 1
+    result = _parse(language, source)
+    assert [fn.name for fn in result.functions] == ["outer"]
+    assert _function(result, "outer").silent_exception_count == 2
 
 
 @pytest.mark.parametrize(
