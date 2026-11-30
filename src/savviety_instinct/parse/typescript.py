@@ -16,10 +16,13 @@ their statements, control flow and identifiers count toward the enclosing
 Function, because the reader of that Function has to understand them
 too.
 
-The swallowed-exception count is the one exception to that rule: a
-``catch`` inside a nested function or callback is left out of the
-enclosing Function's count, because the nested function, not the
-enclosing one, decides what happens to that error.
+The swallowed-exception count follows the same rule for anonymous
+callbacks: a ``catch`` inside one counts toward the enclosing Function,
+because the callback is no Function of its own and the handler would
+otherwise be counted nowhere. A ``catch`` inside a nested function that a
+declaration names is left out of the enclosing Function's count, which is
+the plan's rule for nested functions; that nested function is not emitted
+as a Function either, so its handler is counted for no Function.
 
 The pinned grammar (tree-sitter-typescript 0.23) rejects a few forms the
 TypeScript compiler accepts. No newer grammar loads under the pinned
