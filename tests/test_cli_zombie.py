@@ -301,3 +301,155 @@ def test_rich_output_keeps_bracketed_paths_and_symbols(tmp_path: Path) -> None:
     assert result.exit_code == 0, result.output
     assert "app/[id]/x.ts" in result.stdout
     assert "[getter]" in result.stdout and "[setter]" in result.stdout
+
+
+BLACK_HOLE_SOURCE = """
+def tangle(a, b, c, d, e, f, g):
+    total = 0
+    if a:
+        if b:
+            if c:
+                if d:
+                    if e:
+                        if f:
+                            if g:
+                                total += 1
+    return total
+"""
+"""One undocumented function whose cognitive complexity is above 25.
+
+Seven nested ``if`` statements score 28, while the path count stays at 8,
+far under the NPATH threshold, so only the cognitive metric can trip the
+black-hole signal.
+"""
+
+BLACK_HOLE_METHOD_SOURCE = """
+class Engine:
+    def run(self, a, b, c, d, e, f, g):
+        total = 0
+        if a:
+            if b:
+                if c:
+                    if d:
+                        if e:
+                            if f:
+                                if g:
+                                    total += 1
+        return total
+"""
+"""The same nesting as :data:`BLACK_HOLE_SOURCE`, as a method inside a class."""
+
+RAVIOLI_SOURCE = """
+def one(x):
+    return helper(x)
+
+
+def two(x):
+    return helper(x)
+
+
+def three(x):
+    return helper(x)
+
+
+def helper(x):
+    y = x + 1
+    z = y * 2
+    return z - x
+"""
+"""A file in which three of four functions only forward to another: a ratio of 0.75."""
+
+
+def _sub_score(data: dict, name: str) -> dict:
+    """Return the one sub-score row called ``name`` from a JSON report."""
+    matches = [row for row in data["sub_scores"] if row["name"] == name]
+    assert len(matches) == 1, data["sub_scores"]
+    return matches[0]
+
+
+def _metric_tree(root: Path) -> Path:
+    """Build a tree in which every metric-driven sub-score trips exactly once per file.
+
+    Each file sits in a subdirectory, the ravioli file two levels down, so
+    the scan must match metric rows to parsed functions and files under
+    relative paths that differ from the basename.
+    """
+    (root / "pkg" / "sub").mkdir(parents=True)
+    (root / "pkg" / "deep.py").write_text(BLACK_HOLE_SOURCE)
+    (root / "pkg" / "svc.py").write_text(BLACK_HOLE_METHOD_SOURCE)
+    (root / "pkg" / "sub" / "thin.py").write_text(RAVIOLI_SOURCE)
+    return root
+
+
+def test_scan_metrics_trip_black_hole_on_a_function(tmp_path: Path) -> None:
+    """A function over the cognitive threshold reaches the report as a black hole.
+
+    The other CLI tests assert only ``swallowed_pulse``, which reads parse
+    data alone, so they pass when the scan hands the report no metric rows.
+    This one fails then: with no rows the count is 0 and no hotspot is
+    listed. The plain hint, not the NPATH-only one, shows the cognitive
+    value is what tripped. Serves PZA-FR-10 and PZA-FR-11.
+    """
+    (tmp_path / "pkg").mkdir()
+    (tmp_path / "pkg" / "deep.py").write_text(BLACK_HOLE_SOURCE)
+    data = _json(str(tmp_path))
+    black_holes = _sub_score(data, "cognitive_black_holes")
+    assert (black_holes["tripped"], black_holes["eligible"]) == (1, 1)
+    undocumented = _sub_score(data, "undocumented_complexity")
+    assert (undocumented["tripped"], undocumented["eligible"]) == (1, 1)
+    assert [(h["file_path"], h["qualname"], h["signals"]) for h in data["hotspots"]] == [
+        ("pkg/deep.py", "tangle", ["black_hole", "undocumented"])
+    ]
+    assert data["hotspots"][0]["hint"].startswith(
+        "Split it: its complexity or path count is beyond review."
+    )
+
+
+def test_scan_metrics_trip_black_hole_on_a_method(tmp_path: Path) -> None:
+    """A method over the cognitive threshold is matched to its metric rows.
+
+    Metric rows are keyed by the enclosing scope as well as the name and
+    range, so a scan that built the key without the class would leave
+    every method reading as not tripped. Serves PZA-FR-10 and PZA-FR-11.
+    """
+    (tmp_path / "pkg").mkdir()
+    (tmp_path / "pkg" / "svc.py").write_text(BLACK_HOLE_METHOD_SOURCE)
+    data = _json(str(tmp_path))
+    black_holes = _sub_score(data, "cognitive_black_holes")
+    assert (black_holes["tripped"], black_holes["eligible"]) == (1, 1)
+    assert _sub_score(data, "undocumented_complexity")["tripped"] == 1
+    assert [(h["file_path"], h["qualname"], h["signals"]) for h in data["hotspots"]] == [
+        ("pkg/svc.py", "Engine.run", ["black_hole", "undocumented"])
+    ]
+
+
+def test_scan_metrics_trip_ravioli_on_a_file_in_a_subdirectory(tmp_path: Path) -> None:
+    """A file whose trivial delegation ratio is above 0.40 trips ``ravioli_bimodal``.
+
+    File-level rows are matched by relative path, so the file sits two
+    levels below the scan root, where that path is not its basename.
+    Serves PZA-FR-10 and PZA-FR-11.
+    """
+    (tmp_path / "pkg" / "sub").mkdir(parents=True)
+    (tmp_path / "pkg" / "sub" / "thin.py").write_text(RAVIOLI_SOURCE)
+    ravioli = _sub_score(_json(str(tmp_path)), "ravioli_bimodal")
+    assert (ravioli["tripped"], ravioli["eligible"]) == (1, 1)
+
+
+def test_scan_metrics_count_each_file_once_across_a_tree(tmp_path: Path) -> None:
+    """Across several files each metric row lands on its own function or file.
+
+    Scanning the three files together guards against rows from one file
+    being attached to another, or counted for every file: the two black
+    holes, the two undocumented functions and the one ravioli file must
+    each be counted once. Serves PZA-FR-10 and PZA-FR-11.
+    """
+    data = _json(str(_metric_tree(tmp_path)))
+    counts = {row["name"]: (row["tripped"], row["eligible"]) for row in data["sub_scores"]}
+    assert counts["cognitive_black_holes"] == (2, 6)
+    assert counts["undocumented_complexity"] == (2, 2)
+    assert counts["ravioli_bimodal"] == (1, 3)
+    assert [(h["file_path"], h["qualname"]) for h in data["hotspots"]] == [
+        ("pkg/deep.py", "tangle"),
+        ("pkg/svc.py", "Engine.run"),
+    ]
