@@ -202,3 +202,27 @@ def test_nested_function_handler_counts_toward_nested_function_only(
 def test_function_without_handler_counts_zero(language: str, source: str) -> None:
     """A Function with no handler has a count of 0."""
     assert _function(_parse(language, source), "f").silent_exception_count == 0
+
+
+CALLBACK_TS = """
+function outer(items: number[]) {
+  items.forEach((item) => {
+    try { work(item); } catch (e) {}
+  });
+  run(function () {
+    try { work(0); } catch (e) { console.error(e); }
+  });
+}
+"""
+
+
+def test_anonymous_callback_handler_counts_toward_enclosing_function() -> None:
+    """A silent ``catch`` in an anonymous TypeScript callback counts for the encloser.
+
+    An anonymous callback is no Function of its own, and its statements
+    already count toward the enclosing Function, so its handler must too or
+    it is counted nowhere. Serves PZA-FR-7.
+    """
+    result = _parse("typescript", CALLBACK_TS)
+    assert [fn.name for fn in result.functions] == ["outer"]
+    assert _function(result, "outer").silent_exception_count == 2

@@ -117,7 +117,9 @@ _IDENTIFIER_TYPES: frozenset[str] = frozenset(
 
 
 #: Node types that open a new scope. A ``catch`` inside one belongs to that
-#: scope, so the silent-handler walk stops at them.
+#: scope, so the silent-handler walk stops at them. The one exception is an
+#: anonymous callback, which :func:`_is_anonymous_callback` picks out: it is
+#: no Function of its own, so the walk passes through it.
 _NESTED_SCOPE_TYPES: frozenset[str] = (
     _FUNCTION_VALUE_TYPES | _FUNCTION_DECL_TYPES | _CLASS_TYPES | {"method_definition", "class"}
 )
@@ -650,13 +652,21 @@ def _count_silent_handlers(body: Node, source: bytes) -> int:
     """Count the ``catch`` clauses under `body` that swallow the error.
 
     The walk descends into handler bodies, so a silent ``catch`` nested in
-    another handler counts too, but stops at nested scopes. Serves PZA-FR-7.
+    another handler counts too, but stops at nested scopes.
+
+    An anonymous callback is the exception: the walk descends into it. It
+    never becomes a Function, so stopping there counted its handler for no
+    Function at all, while its statements, control flow and identifiers
+    already count toward the enclosing Function. A nested function with a
+    name still stops the walk, which keeps the plan's rule that a handler
+    inside a nested function does not count toward the outer Function.
+    Serves PZA-FR-7.
     """
     count = 0
     stack: list[Node] = list(body.children)
     while stack:
         node = stack.pop()
-        if node.type in _NESTED_SCOPE_TYPES:
+        if node.type in _NESTED_SCOPE_TYPES and not _is_anonymous_callback(node, source):
             continue
         if node.type == "catch_clause":
             block = node.child_by_field_name("body")
@@ -668,6 +678,22 @@ def _count_silent_handlers(body: Node, source: bytes) -> int:
                 count += 1
         stack.extend(node.children)
     return count
+
+
+def _is_anonymous_callback(node: Node, source: bytes) -> bool:
+    """True when `node` is a function value that no declaration gives a name.
+
+    The test is the one :func:`_function_target` applies when Functions are
+    collected: a function value is named only as the value of a variable or
+    class field. Sharing that test keeps the two walks in step, so a
+    callback the collector passes through is one this walk passes through.
+    Serves PZA-FR-7.
+    """
+    if node.type not in _FUNCTION_VALUE_TYPES:
+        return False
+    parent = node.parent
+    target = _function_target(parent, source) if parent is not None else None
+    return target is None or target[1] != node
 
 
 def _is_silent_statement(stmt: Node, source: bytes) -> bool:
