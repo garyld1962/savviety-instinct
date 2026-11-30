@@ -516,3 +516,30 @@ def test_same_line_same_name_methods_keep_their_own_metrics(tmp_path: Path) -> N
     source = f"const o = {{ m() {{ return 0; }} }}; const p = {{ m(x) {{ {_EIGHT_IFS} }} }};\n"
     names = _hotspot_names(tmp_path, source)
     assert len(names) == 1 and names[0].startswith("m")
+
+
+def test_comment_before_else_block_does_not_hide_its_control_flow(tmp_path: Path) -> None:
+    """A comment between ``else`` and its block leaves the branch measured."""
+    for comment in ("/* note */", "// note\n"):
+        source = f"function risk(x) {{ if (x) {{}} else {comment} {{ {_EIGHT_IFS} }} }}\n"
+        assert _hotspot_names(tmp_path, source) == ["risk"]
+
+
+def test_comment_before_else_if_does_not_hide_its_control_flow(tmp_path: Path) -> None:
+    """A comment between ``else`` and ``if`` leaves the ``else if`` arm measured."""
+    for comment in ("/* note */", "// note\n"):
+        source = f"function risk(x) {{ if (x) {{}} else {comment} if (x) {{ {_EIGHT_IFS} }} }}\n"
+        assert _hotspot_names(tmp_path, source) == ["risk"]
+
+
+def test_wrapped_function_values_are_scanned(tmp_path: Path) -> None:
+    """A function value in parentheses, a cast or ``!`` is still a scanned Function."""
+    arrow = f"((x) => {{ {_EIGHT_IFS} }})"
+    for value in (
+        arrow,
+        f"(function (x) {{ {_EIGHT_IFS} }})",
+        f"{arrow} as Handler",
+        f"{arrow} satisfies Handler",
+        f"{arrow}!",
+    ):
+        assert _hotspot_names(tmp_path, f"const risk = {value};\n") == ["risk"], value

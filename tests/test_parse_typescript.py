@@ -178,6 +178,55 @@ def test_long_else_if_chain_does_not_exhaust_the_python_stack() -> None:
     assert Counter(node.kind for node in control_flow) == Counter({K.IF: 1, K.ELIF: 1_199})
 
 
+def _source_kinds(body: str) -> Counter[ControlFlowNodeKind]:
+    """Parse `body` as the body of one function and count its control-flow kinds."""
+    source = f"function f(a: number, b: number): void {{\n{body}\n}}\n"
+    result = TYPESCRIPT_ADAPTER.parse_source(source.encode(), "f.ts")
+    assert result.ok
+    return _kinds(result.functions[0].control_flow)
+
+
+def test_comment_before_else_block_keeps_the_branch_control_flow() -> None:
+    """A comment between ``else`` and its block does not hide the block."""
+    for comment in ("/* note */", "// note\n"):
+        body = f"if (a) {{}} else {comment} {{ if (b) {{}} for (;;) {{}} }}"
+        assert _source_kinds(body) == Counter({K.IF: 2, K.ELSE: 1, K.FOR: 1})
+
+
+def test_comment_before_else_if_is_still_elif() -> None:
+    """A comment between ``else`` and ``if`` leaves the chain flat, as without it."""
+    for comment in ("/* note */", "// note\n"):
+        body = f"if (a) {{}} else {comment} if (b) {{ while (a) {{}} }} else {{}}"
+        assert _source_kinds(body) == Counter({K.IF: 1, K.ELIF: 1, K.WHILE: 1, K.ELSE: 1})
+        assert _source_kinds(body) == _source_kinds(body.replace(comment, ""))
+
+
+def test_wrapped_function_value_is_a_named_function() -> None:
+    """Parentheses, casts and ``!`` around a function value keep it a Function."""
+    forms = (
+        "const f = (() => { if (a) {} });",
+        "const f = (function () { if (a) {} });",
+        "const f = (() => { if (a) {} }) as Handler;",
+        "const f = (() => { if (a) {} }) satisfies Handler;",
+        "const f = (() => { if (a) {} })!;",
+        "const f = ((/* c */ (() => { if (a) {} }) as Handler)!);",
+        "class C { f = (() => { if (a) {} }) as Handler; }",
+    )
+    for source in forms:
+        result = TYPESCRIPT_ADAPTER.parse_source(source.encode(), "f.ts")
+        assert result.ok, source
+        assert [fn.name for fn in result.functions] == ["f"], source
+        fn = result.functions[0]
+        assert _kinds(fn.control_flow) == Counter({K.IF: 1}), source
+        # The declarator, not the wrapped value, owns the range.
+        assert fn.source_range.col_start == source.index("f = "), source
+
+
+def test_wrapped_non_function_value_is_not_a_function() -> None:
+    result = TYPESCRIPT_ADAPTER.parse_source(b"const n = (1 + 2) as number;", "f.ts")
+    assert result.ok and result.functions == ()
+
+
 def test_switch_is_match_and_each_arm_is_case() -> None:
     assert _fn_kinds(_ts("flow.ts"), "pick") == Counter({K.MATCH: 1, K.CASE: 3})
 

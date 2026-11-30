@@ -102,6 +102,13 @@ _FUNCTION_VALUE_TYPES: frozenset[str] = frozenset(
     {"arrow_function", "function_expression", "generator_function"}
 )
 
+#: Node types that wrap an expression without changing the value it yields:
+#: parentheses, ``as`` and ``satisfies`` casts and the ``!`` non-null
+#: assertion. A function value inside any of them is still that function.
+_TRANSPARENT_WRAPPER_TYPES: frozenset[str] = frozenset(
+    {"parenthesized_expression", "as_expression", "satisfies_expression", "non_null_expression"}
+)
+
 #: Node types that are a function declaration with its own name field.
 _FUNCTION_DECL_TYPES: frozenset[str] = frozenset(
     {"function_declaration", "generator_function_declaration"}
@@ -301,19 +308,36 @@ def _alternative_task(alternative: Node, depth: int, out: list[_PendingCfn]) -> 
     """Queue an ``else_clause`` as ELIF when it only wraps an ``if``, else as ELSE.
 
     This is the step that flattens ``else if`` into the Python adapter's
-    ELIF layout.
+    ELIF layout. The wrapped statement is found with
+    :func:`_first_code_child`, so ``else /* note */ if (x) {}`` is still an
+    ELIF and not an ELSE.
     """
-    inner = next((c for c in alternative.children if c.is_named), None)
+    inner = _first_code_child(alternative)
     if inner is not None and inner.type == "if_statement":
         return (_Step.ELIF, inner, depth, out)
     return (_Step.ELSE, alternative, depth, out)
 
 
 def _walk_else(node: Node, depth: int, out: list[_PendingCfn]) -> list[_Task]:
-    """Emit ELSE for a plain ``else_clause`` and queue its body one level down."""
+    """Emit ELSE for a plain ``else_clause`` and queue its body one level down.
+
+    The body is found with :func:`_first_code_child`. Taking the first named
+    child walked a comment written between ``else`` and its block instead of
+    the block, which dropped the whole branch's control flow.
+    """
     kids = _emit(ControlFlowNodeKind.ELSE, node, depth, out)
-    inner = next((c for c in node.children if c.is_named), None)
+    inner = _first_code_child(node)
     return [] if inner is None else [(_Step.WALK, inner, depth + 1, kids)]
+
+
+def _first_code_child(node: Node) -> Node | None:
+    """Return the first named child of `node` that is not a comment, or None.
+
+    tree-sitter keeps a comment as a named child wherever it is written, so
+    "the first named child" is not a safe way to reach the statement or
+    expression a node wraps. Serves PZA-FR-4.
+    """
+    return next((c for c in node.children if c.is_named and c.type != "comment"), None)
 
 
 def _walk_switch(node: Node, depth: int, out: list[_PendingCfn]) -> list[_Task]:
@@ -961,6 +985,11 @@ def _function_target(node: Node, source: bytes) -> tuple[str, Node, Node] | None
     `body_owner` is the node hashed and ranged as the Function. Returns None
     for anything that is not a named function: anonymous callbacks, bodiless
     overload signatures and abstract methods.
+
+    A declarator's value is unwrapped with :func:`_unwrap_transparent` before
+    its type is checked, so ``const f = (() => {}) as Handler`` is a Function
+    like ``const f = () => {}``. The declarator stays the name and range
+    owner in both spellings.
     """
     if node.type in _FUNCTION_DECL_TYPES or node.type == "method_definition":
         name = node.child_by_field_name("name")
@@ -969,13 +998,28 @@ def _function_target(node: Node, source: bytes) -> tuple[str, Node, Node] | None
         return _text(name, source), node, node
     if node.type in ("variable_declarator", "public_field_definition"):
         name = node.child_by_field_name("name")
-        value = node.child_by_field_name("value")
+        value = _unwrap_transparent(node.child_by_field_name("value"))
         if name is None or value is None or value.type not in _FUNCTION_VALUE_TYPES:
             return None
         if name.type not in ("identifier", "property_identifier"):
             return None
         return _text(name, source), value, node
     return None
+
+
+def _unwrap_transparent(value: Node | None) -> Node | None:
+    """Return the expression inside any run of transparent wrappers around `value`.
+
+    Parentheses, ``as``, ``satisfies`` and ``!`` each hold the wrapped
+    expression as their first non-comment named child (a cast's type comes
+    after it), and they nest in any order, so the loop peels them until
+    something else is reached. Without this a function written as
+    ``const f = (() => {})`` was not a named Function and, at module level,
+    was left out of the scan. Serves PZA-FR-4.
+    """
+    while value is not None and value.type in _TRANSPARENT_WRAPPER_TYPES:
+        value = _first_code_child(value)
+    return value
 
 
 def _shape_text(root: Node) -> str:
