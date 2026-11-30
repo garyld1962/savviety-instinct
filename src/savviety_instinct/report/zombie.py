@@ -265,11 +265,19 @@ def index_from_sub_scores(counts: Sequence[tuple[int, int]]) -> int:
     return math.floor(total + Fraction(1, 2))
 
 
-def _numeric(value: MetricValue | None) -> float | None:
-    """Return a metric's value as a number, or ``None`` when absent or categorical."""
+def _numeric(value: MetricValue | None) -> int | float | None:
+    """Return a metric's value as a number, or ``None`` when absent or categorical.
+
+    The value is returned in the type the metric produced and is never
+    converted to float. NPATH multiplies path counts, so one long
+    Function can yield an integer beyond float range, and ``float`` of
+    it raises ``OverflowError`` and would abort the whole scan. Python
+    compares an integer of any size with an int or float threshold
+    exactly, so the trip rules need no conversion. Serves PZA-FR-8.
+    """
     if value is None or isinstance(value.value, str):
         return None
-    return float(value.value)
+    return value.value
 
 
 def _function_key(
@@ -313,8 +321,8 @@ class _ScoredFunction:
     """The parsed Function."""
     language: Language
     """Language of its file."""
-    cognitive: float
-    """Cognitive complexity, 0 when the metric gave no value."""
+    cognitive: int | float
+    """Cognitive complexity in the type the metric produced, 0 when it gave no value."""
     signals: tuple[str, ...]
     """Signals it trips, in :data:`_HINTS` order."""
     npath_only: bool = False
@@ -369,7 +377,7 @@ def _score_function(
     }
     signals = tuple(s for s in _HINTS if tripped[s])
     return _ScoredFunction(
-        fn, language, cognitive or 0.0, signals, npath_only=over_npath and not over_cognitive
+        fn, language, cognitive or 0, signals, npath_only=over_npath and not over_cognitive
     )
 
 
@@ -560,7 +568,7 @@ def _rank_hotspots(
     Each candidate is paired with its cognitive complexity (0 for a Class)
     only for the sort, so a Hotspot carries no ranking-only field.
     """
-    ranked: list[tuple[float, Hotspot]] = [
+    ranked: list[tuple[int | float, Hotspot]] = [
         (
             s.cognitive,
             _hotspot(

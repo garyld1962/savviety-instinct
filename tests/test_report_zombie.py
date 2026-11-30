@@ -266,6 +266,15 @@ def test_cognitive_black_holes_trip_on_either_threshold() -> None:
     assert {h.qualname for h in report.hotspots} == {"f1", "f2"}
 
 
+def test_npath_beyond_float_range_trips_without_overflow() -> None:
+    # 10**400 is above the largest float, so float() of it raises OverflowError.
+    fn = _fn("endless", 1)
+    rows = _fn_rows(fn, cognitive=10**400, npath=10**400)
+    report = compute([_result("a.py", (fn,))], rows)
+    assert _sub(report, "cognitive_black_holes").tripped == 1
+    assert [h.qualname for h in report.hotspots] == ["endless"]
+
+
 def test_missing_metric_values_do_not_trip() -> None:
     report = compute([_result("a.py", (_fn("f", 1),))], [])
     assert _sub(report, "cognitive_black_holes").tripped == 0
