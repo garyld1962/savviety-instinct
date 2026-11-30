@@ -69,7 +69,18 @@ COGNITIVE_THRESHOLD: Final = 25
 """A Function whose cognitive complexity is above this is a black hole."""
 
 NPATH_THRESHOLD: Final = 200
-"""A Function whose NPATH is above this is a black hole."""
+"""A Function whose NPATH is above this is a black hole.
+
+Known false positive, kept on purpose: the ``npath`` metric counts each
+ternary and each comprehension as 3 paths and multiplies siblings, so
+five of them in a row give 243 and a short function with no branching
+trips this rule alone. Requiring a minimum cognitive complexity
+alongside NPATH would remove those hits, but PZA-FR-8 states the rule
+as "cognitive complexity > 25 or npath > 200" and the PRD keeps the
+seed's thresholds as written and forbids editing the metric. The rule
+therefore stays as specified until the owner revisits it when the
+ceilings are calibrated.
+"""
 
 DELEGATION_THRESHOLD: Final = 0.40
 """A file whose trivial delegation ratio is above this is ravioli."""
@@ -318,6 +329,11 @@ def _score_function(
 
     A missing metric value counts as not tripped, so a Function the
     metrics skipped never inflates the index.
+
+    The black-hole rule trips on NPATH alone, exactly as PZA-FR-8 writes
+    it, so a short function with several ternaries or comprehensions can
+    be listed with the "Split it" hint. :data:`NPATH_THRESHOLD` records
+    why that is not guarded by a cognitive-complexity floor here.
     """
     cognitive = _numeric(values.get("cognitive_complexity"))
     npath = _numeric(values.get("npath"))
