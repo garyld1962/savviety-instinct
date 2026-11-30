@@ -50,11 +50,22 @@ _DECISION_KINDS: frozenset[ControlFlowNodeKind] = frozenset(
 
 
 def _count_decisions(nodes: tuple[ControlFlowNode, ...]) -> int:
+    """Count the decision nodes in `nodes` and everything nested under them.
+
+    The walk keeps its own stack and does not recurse. A recursive walk
+    spends one Python stack frame per nesting level, so a function nested
+    several hundred levels deep raised ``RecursionError`` and
+    ``instinct zombie`` then reported the file as clean because it had no
+    metric rows. A count does not depend on visiting order, so the stack
+    order is free. Serves PZA-FR-10.
+    """
     count = 0
-    for node in nodes:
+    stack = list(nodes)
+    while stack:
+        node = stack.pop()
         if node.kind in _DECISION_KINDS:
             count += 1
-        count += _count_decisions(node.children)
+        stack.extend(node.children)
     return count
 
 

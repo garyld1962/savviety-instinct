@@ -20,7 +20,6 @@ from __future__ import annotations
 import json
 import os
 import sys
-from dataclasses import replace
 from enum import StrEnum
 from pathlib import Path, PurePosixPath
 from typing import Any, Final
@@ -34,7 +33,6 @@ from savviety_instinct.analyze import METRICS_REGISTRY
 from savviety_instinct.analyze.pipeline import SKIP_DIRS, build_artifacts
 from savviety_instinct.core.types import AnalysisContext, Language
 from savviety_instinct.parse.adapter import get_adapter
-from savviety_instinct.parse.types import ParseError, ParseErrorKind
 from savviety_instinct.report.zombie import ZombieReport, compute
 
 _HEURISTIC_NOTE: Final = "Heuristic: the Zombie Index is a ranking aid, not a verdict."
@@ -50,13 +48,6 @@ _LANGUAGE_OF_EXTENSION: Final = {
     ".tsx": Language.TYPESCRIPT,
 }
 """Extensions the scan picks up, and the language each belongs to."""
-
-_TOO_DEEP: Final = ParseError(
-    ParseErrorKind.UNSUPPORTED_CONSTRUCT,
-    "nesting too deep to measure; metrics skipped for this file",
-    None,
-)
-"""Error added to a file whose metrics hit the recursion limit, so it counts in ``files_with_errors``."""
 
 
 class OutputFormat(StrEnum):
@@ -116,15 +107,13 @@ def scan(root: Path, scan_root: str, languages: frozenset[Language], top: int) -
     file with syntax errors is still measured on what parsed and counted in
     ``files_with_errors``.
 
-    The metric walks recurse once per nesting level, so a function nested
-    several hundred levels deep raises ``RecursionError`` in them. That is
-    caught per file: the file keeps its parsed Functions and Classes,
-    loses all of its metric rows and is counted in ``files_with_errors``,
-    so one file cannot abort the scan. All of the file's rows are dropped,
-    not only the failing one, so a file is never scored on a set of
-    metrics that depends on where the walk gave up. Making the walks
-    iterative would measure such a file instead of skipping it; catching
-    here was chosen as the smaller change. Serves PZA-FR-10 and PZA-FR-11.
+    Every file that parses is measured: no error from a metric is caught
+    here. An earlier version caught ``RecursionError`` per file and kept
+    the file's Functions without their metric rows, which scored the most
+    deeply nested code as clean and let it pass ``--fail-above``. The
+    metric walks no longer recurse, so that error does not arise from
+    nesting depth, and a Function is never scored without its metrics.
+    Serves PZA-FR-10 and PZA-FR-11.
     """
     results = []
     metrics = []
@@ -137,18 +126,15 @@ def scan(root: Path, scan_root: str, languages: frozenset[Language], top: int) -
             continue
         result = get_adapter(path.suffix).parse_source(source, rel)
         ctx = AnalysisContext(parse_result=result)
-        try:
-            file_metrics = [
+        results.append(result)
+        metrics.extend(
+            [
                 (artifact, metric.compute(artifact, ctx))
                 for artifact in build_artifacts(Path(rel), result)
                 for metric in METRICS_REGISTRY
                 if artifact.kind in metric.applies_to
             ]
-        except RecursionError:
-            file_metrics = []
-            result = replace(result, errors=(*result.errors, _TOO_DEEP))
-        results.append(result)
-        metrics.extend(file_metrics)
+        )
     if unreadable:
         print(f"[skipped] {unreadable} unreadable file(s)", file=sys.stderr)
     return compute(results, metrics, top=top, scan_root=scan_root, languages=languages)

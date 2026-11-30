@@ -22,14 +22,26 @@ from savviety_instinct.core.types import (
 from savviety_instinct.parse.types import ControlFlowNode
 
 
-def _compute(nodes: tuple[ControlFlowNode, ...], rules: CognitiveRules, nesting: int = 0) -> int:
+def _compute(nodes: tuple[ControlFlowNode, ...], rules: CognitiveRules) -> int:
+    """Sum the rule increments over `nodes` and everything nested under them.
+
+    The walk keeps its own stack of ``(node, nesting)`` pairs and does not
+    recurse. A recursive walk spends one Python stack frame per nesting
+    level, so a function nested several hundred levels deep raised
+    ``RecursionError`` and ``instinct zombie`` then reported the file as
+    clean because it had no metric rows. Each node's increment depends
+    only on its own rule and the nesting carried down to it, so the sum
+    does not depend on visiting order. Serves PZA-FR-10.
+    """
     total = 0
-    for node in nodes:
+    stack = [(node, 0) for node in nodes]
+    while stack:
+        node, nesting = stack.pop()
         rule = rules.increments[node.kind]
         if rule.base > 0:
             total += rule.base + nesting
         child_nesting = nesting + (1 if rule.increments_nesting else 0)
-        total += _compute(node.children, rules, child_nesting)
+        stack.extend((child, child_nesting) for child in node.children)
     return total
 
 

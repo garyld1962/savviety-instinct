@@ -33,15 +33,25 @@ _BLOCK_KINDS: frozenset[ControlFlowNodeKind] = frozenset(
 )
 
 
-def _max_depth(nodes: tuple[ControlFlowNode, ...], current: int = 0) -> int:
-    best = current
-    for node in nodes:
-        if node.kind not in _BLOCK_KINDS:
-            # Expression-level CFN — don't add depth; still recurse defensively.
-            best = max(best, _max_depth(node.children, current))
-            continue
-        child_depth = _max_depth(node.children, current + 1)
-        best = max(best, current + 1, child_depth)
+def _max_depth(nodes: tuple[ControlFlowNode, ...]) -> int:
+    """Return the deepest block-level nesting reached in `nodes`.
+
+    The walk keeps its own stack of ``(node, depth of its parent)`` pairs
+    and does not recurse. A recursive walk spends one Python stack frame
+    per nesting level, so the functions this metric exists to find, those
+    nested several hundred levels deep, raised ``RecursionError`` and
+    ``instinct zombie`` then reported the file as clean because it had no
+    metric rows. A block-level node sits one level below its parent; an
+    expression-level node adds no depth, and its children are still
+    walked at the parent's depth. Serves PZA-FR-10.
+    """
+    best = 0
+    stack = [(node, 0) for node in nodes]
+    while stack:
+        node, parent_depth = stack.pop()
+        depth = parent_depth + (1 if node.kind in _BLOCK_KINDS else 0)
+        best = max(best, depth)
+        stack.extend((child, depth) for child in node.children)
     return best
 
 
