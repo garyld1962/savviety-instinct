@@ -1,0 +1,122 @@
+{
+  "id": "polyglot-zombie-alignment--20261129T235630Z/domain-review/r1",
+  "absence_claims": [
+    {
+      "claim": "No file matches the skill-prose, platform/postgres, platform/nats-jetstream, platform/azure-service-bus or dialect/csharp-async triggers, and no file under storage/migrations/ changed.",
+      "surface": "git diff ce52f1f..HEAD file list"
+    },
+    {
+      "claim": "No network import, socket use, subprocess call, eval/exec, deserialization of untrusted data or file write is present in these files.",
+      "surface": "src/savviety_instinct/cli/zombie.py, report/zombie.py, parse/typescript.py, parse/doc_quality.py, parse/adapter.py, parse/_read.py, analyze/pipeline.py"
+    },
+    {
+      "claim": "No threads, asyncio, locks or shared mutable state across calls beyond the import-time adapter registry and per-adapter parser, all used single-threaded.",
+      "surface": "src/savviety_instinct/cli/zombie.py, report/zombie.py, parse/typescript.py, parse/adapter.py, analyze/pipeline.py"
+    },
+    {
+      "claim": "No test feeds the Python adapter a deeply nested expression; the only stack-depth tests are the two TypeScript ones in tests/test_parse_typescript.py.",
+      "surface": "tests/ (rg 'exhaust|RecursionError' tests/)"
+    },
+    {
+      "claim": "Neither stderr nor the JSON output names the unreadable files or the files with parse errors; only counts are emitted.",
+      "surface": "src/savviety_instinct/cli/zombie.py scan and to_json"
+    }
+  ],
+  "components": [
+    "Repo config, CI, and dependencies",
+    "Documentation and decision records",
+    "Size check script",
+    "Parse adapter core and Python parser",
+    "TypeScript parser",
+    "Analysis pipeline, metrics, and rules",
+    "Zombie report",
+    "CLI",
+    "Package-wide standards and guard tests"
+  ],
+  "considered_rejected": [
+    "Controller note: this session has no tool to start worker agents, so each Domain's lens was applied in turn by this one agent instead of by parallel workers.",
+    "tests/test_docstring_standard.py test_public_surface_is_reasoned as a meaningless assertion (earlier F-35): not raised, because it still fails if the Python adapter stops extracting docstrings from real source, which the ast-based test above it cannot detect.",
+    "Two Functions with the same name on the same line range (a one-line accessor pair) share metric rows: verified by probe, but analyze/metrics/_resolve.py documents this as a known residual corner of line-based SourceRange, and it predates this diff.",
+    "NPATH treats ELIF/ELSE as unattached once a boolean sits between them and the IF, and does not read switch or match arm bodies: the formulas are in npath.py, whose logic this diff does not change, and the PRD lists editing metric definitions as a non-goal. The parts this diff does own are raised against _collect_cfns_rec (docstring), _walk_switch and _score_function.",
+    "A swallowed catch inside a nested function or callback is counted for no Function in TypeScript: PZA-FR-7 and PZA-FR-5 specify exactly this.",
+    "ControlFlowNodeKind gained no members although the PRD target state and AERS line 52 call for new kinds with a metric-version bump: typescript.yaml cites an owner decision of 2026-11-29, and decision records are excluded from this review.",
+    "Missing docstrings on test functions and on pre-existing private functions the diff did not touch (149 elements by AST search over changed .py files): CLAUDE.md scopes the docstring contract to src/savviety_instinct/, and only elements this diff added or changed are raised.",
+    "Undocumented pre-existing dataclass fields in parse/types.py and core/types.py: not added or changed by this diff.",
+    "storage/_git.py git_capture no longer catches FileNotFoundError: the new up-front shutil.which and is_dir checks cover the same cases, and the docstring states the choice.",
+    "_is_logging_call counts any <x>.error(...) or <x>.log(...) as logging (for example argparse parser.error, which exits): PZA-FR-7 defines a logging call as 'a logger method', matched by name.",
+    "'await logger.error(e)' in a catch is not treated as log-only: rare, and it errs toward not flagging.",
+    "TypeScript fixtures under tests/fixtures/typescript against dialect/typescript-types and dialect/typescript-async: they are parser inputs, some deliberately malformed, not shipped TypeScript.",
+    "tree-sitter-typescript pinned as ==0.23.* while other dependencies use ranges: the pin matches the tree-sitter range the PRD names as a load-bearing assumption.",
+    "D5 of the AERS Definition of Done (professional review grade) is not met: it is a later pipeline stage, recorded in the traceability file, not a fault in the diff.",
+    "docs/prds/.../PRD.md cites the .d.ts skip under PZA-FR-4 while _discover_files cites PZA-FR-3 and PZA-FR-6: a wrong but existing requirement number, which no maintainability rule names."
+  ],
+  "findings": [
+    "F-1",
+    "F-2",
+    "F-3",
+    "F-4",
+    "F-5",
+    "F-6",
+    "F-7",
+    "F-8",
+    "F-9",
+    "F-10",
+    "F-11",
+    "F-12",
+    "F-13",
+    "F-14",
+    "F-15",
+    "F-16",
+    "F-17",
+    "F-18",
+    "F-19",
+    "F-20",
+    "F-21",
+    "F-22",
+    "F-23",
+    "F-24",
+    "F-25"
+  ],
+  "inspected": [
+    "Profile .claude/skills/domain-review/profiles/full.yaml; concept/maintainability.md, concept/_severity.md, standards/python.md; frontmatter (triggers, rules) of every concept, dialect, platform and standards file",
+    "docs/prds/polyglot-zombie-alignment/PRD.md (full) and AERS.md (grep for interface rows) as the requirements source",
+    "src/savviety_instinct/cli/zombie.py (full)",
+    "src/savviety_instinct/cli/app.py (diff)",
+    "src/savviety_instinct/report/zombie.py (full)",
+    "src/savviety_instinct/parse/typescript.py (full)",
+    "src/savviety_instinct/parse/doc_quality.py (full)",
+    "src/savviety_instinct/parse/python.py (diff, plus _collect_cfns_rec body lines 225-330)",
+    "src/savviety_instinct/parse/adapter.py and parse/_read.py (full)",
+    "src/savviety_instinct/parse/types.py, parse/__init__.py, core/types.py (diff)",
+    "src/savviety_instinct/analyze/pipeline.py (full)",
+    "src/savviety_instinct/analyze/persistence.py, analyze/rules.py, analyze/metrics/cognitive.py, analyze/metrics/function_length_bimodality.py (diff)",
+    "src/savviety_instinct/analyze/metrics/npath.py lines 1-200 and analyze/metrics/_resolve.py (full, as context for the control-flow layout and the Function join)",
+    "src/savviety_instinct/core/cognitive_rules/typescript.yaml (full)",
+    "src/savviety_instinct/storage/_git.py, storage/sqlite_store.py, config/loader.py (diff); config/models.py, graph/builder.py, graph/types.py, storage/run_meta.py, storage/fingerprint.py, storage/interfaces.py, parse/hashing.py (non-docstring diff lines only)",
+    "scripts/size_check.py (full)",
+    "docs/size-check.md and docs/plans/2026-11-29-polyglot-zombie-alignment-traceability.md (full)",
+    "CLAUDE.md, .gitignore, .github/workflows/ci.yml, pyproject.toml (diff)",
+    "tests/test_cli_zombie.py, tests/test_self_audit.py, tests/test_docstring_standard.py (full)",
+    "tests/test_no_network.py, tests/test_cli_version.py, tests/test_analyze_pipeline.py (diff)",
+    "tests/test_report_zombie_properties.py, tests/test_parse_typescript_properties.py, tests/integration/test_typescript_metrics.py, tests/test_parse_silent_exceptions.py (parts)",
+    "Commands run at HEAD: uv run pytest (833 passed); ruff check, ruff format --check, mypy src (all clean); uv run instinct zombie src/ --fail-above 19 --format json (exit 0, index 15)",
+    "Probes run at HEAD through the registered adapters, the metric registry and the instinct CLI: if/elif/else with boolean conditions in Python and TypeScript; six-ternary function in both languages; three valid TS/TSX constructs; 400- and 1000-term Python expressions; _discover_files with the default suppress list on a TypeScript tree; a two-function Python file; .d.mts files; object-literal methods, functions inside module-level callbacks, private arrow fields, class expressions; // directive comments and a Cyrillic doc comment",
+    "AST search for functions and classes without a docstring over every changed .py file",
+    "docs/runs/polyglot-zombie-alignment--20261129T181124Z/receipt.json and postmortem.md, read as context for earlier fingerprints (not under review)"
+  ],
+  "not_verified": [
+    "uv.lock (not opened)",
+    "tests/test_parse_typescript.py, tests/test_report_zombie.py, tests/test_parse_doc_quality.py, tests/test_parse_adapter.py, tests/test_analyze_rules.py (not opened beyond symbol names and the docstring search)",
+    "tests/fixtures/typescript/** (not opened; exercised only through the passing test suite)",
+    "tests/fixtures/python/zombie/** and tests/fixtures/typescript/zombie/** (listed in the component scope; not opened)",
+    "Docstring-only diffs in analyze/metrics/cyclomatic.py, identifier_quality.py, max_nesting_depth.py, median_function_length.py, statement_count.py, trivial_delegation_ratio.py and every package __init__.py (prose not read)",
+    "Whether each [inferred] mark required by PZA-FR-2 is present where rationale is post-hoc",
+    "The size-check result itself: scripts/size_check.py was not run (it needs the network); the overlap numbers are taken from docs/size-check.md",
+    "Behaviour on Windows: the path-separator finding is from reading the code, not from a run",
+    "Clean-clone run of the CLAUDE.md commands (run in the working tree only)",
+    "The earlier report's claim that the black-hole sub-score saturates on three real TypeScript repositories (those repositories were not scanned here)"
+  ],
+  "outcome": "Needs changes",
+  "round": 1,
+  "stage": "Domain review"
+}

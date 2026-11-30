@@ -40,5 +40,31 @@
         "confidence": "medium"
       }
     ]
+  },
+  {
+    "run": "polyglot-zombie-alignment--20261129T235630Z",
+    "run_folder": "docs/runs/polyglot-zombie-alignment--20261129T235630Z/",
+    "plan_slug": "polyglot-zombie-alignment",
+    "verdict": null,
+    "gate_state": "Exhausted",
+    "trigger": "terminal-state-not-success",
+    "recommendations": [
+      {
+        "id": "R-001",
+        "target": "plan-template",
+        "type": "add-rubric-rule",
+        "summary": "A closed decision that says record and report, do not fix needs a matching Expected Findings entry",
+        "actionable": true,
+        "confidence": "high"
+      },
+      {
+        "id": "R-002",
+        "target": "execute-plan-skill",
+        "type": "improve-prompt",
+        "summary": "Receipt clerk prompts should say the operator's chat message is not their task",
+        "actionable": true,
+        "confidence": "medium"
+      }
+    ]
   }
 ]
