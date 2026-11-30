@@ -366,3 +366,43 @@ def test_python_fixture_values_match_master() -> None:
     """
     actual = _digest_rows(PY_FIXTURES)
     assert {rel: actual.get(rel) for rel in MASTER_PYTHON_DIGESTS} == MASTER_PYTHON_DIGESTS
+
+
+def _function_metric_values(path: Path) -> dict[str, dict[str, float | int | str]]:
+    """Run the pipeline over one file; return metric values keyed by function name."""
+    rows, _ = run_pipeline(path, CONFIG)
+    values: dict[str, dict[str, float | int | str]] = {}
+    for artifact, metric in rows:
+        if artifact.kind is ArtifactKind.FUNCTION:
+            values.setdefault(artifact.name, {})[metric.metric_id] = metric.value
+    return values
+
+
+def test_functions_sharing_a_line_keep_their_own_metrics(tmp_path: Path) -> None:
+    """Two functions on one line score the same as the same two on two lines.
+
+    Both functions on the shared line have the same line-based source
+    range, so a lookup by range alone gave the complex one the trivial
+    one's values. The second assertion guards against the test passing
+    because both layouts are wrong in the same way.
+    """
+    trivial = "const trivial = () => 1;"
+    branchy = (
+        "const branchy = (a: number, b: number) => "
+        "{ if (a) { if (b) { return 1; } } for (;;) { if (a && b) { break; } } return 0; };"
+    )
+    one_line = tmp_path / "one" / "pair.ts"
+    two_lines = tmp_path / "two" / "pair.ts"
+    one_line.parent.mkdir()
+    two_lines.parent.mkdir()
+    one_line.write_text(f"{trivial} {branchy}\n")
+    two_lines.write_text(f"{trivial}\n{branchy}\n")
+
+    together = _function_metric_values(one_line)
+    apart = _function_metric_values(two_lines)
+
+    assert set(together) == {"trivial", "branchy"}
+    assert together == apart
+    assert (
+        together["branchy"]["cyclomatic_complexity"] > together["trivial"]["cyclomatic_complexity"]
+    )
