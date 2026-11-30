@@ -18,3 +18,14 @@ httpx e347fb5e93b91f7cf63a575f595f33db8d90fe20 overlap=2 PASS
 ```
 
 The check fails on requests: 8 of its 10 hotspots are among its 10 largest Functions, so on that codebase the ranking mostly follows size. click and httpx pass. Per the Size check decision in `docs/plans/2026-11-29-polyglot-zombie-alignment.md`, this result goes to the owner. Weights, ceilings, ranking and the check itself were left unchanged.
+
+## Status: PZA-FR-14 is not met
+
+PZA-FR-14 requires an overlap of 5 or less on all three repositories, and requests scores 8. The PRD's success signal names the same check, so that signal is not met either. This release does not close the gap, because the plan allows no code remedy for a failing size check.
+
+The remedy the PRD names, revisiting weights and ceilings, cannot change the result. Weights and ceilings set the index value. Hotspot order comes from the ranking rule: signals tripped, then cognitive complexity.
+
+The owner's decision is open. No one has accepted the miss yet. The two options are:
+
+1. Accept the miss for this release and record that acceptance here.
+2. Reopen the hotspot ranking rule in a follow-up, then rerun this check against the same pinned commits.
