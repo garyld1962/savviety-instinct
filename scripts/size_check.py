@@ -79,9 +79,11 @@ def hotspot_keys(clone: Path) -> list[Key]:
     """Run ``instinct zombie`` on ``clone`` and return its top hotspots as keys.
 
     The installed ``instinct`` is called rather than the report code, so the
-    check measures the CLI's real JSON output. Exit code 1 is accepted
-    because no ``--fail-above`` gate is passed and only a crash should stop
-    the check. Serves PZA-FR-14.
+    check measures the CLI's real JSON output. No ``--fail-above`` gate is
+    passed, so a successful scan always exits 0; any non-zero exit is
+    therefore a crash or usage error, and ``check=True`` lets it raise
+    ``CalledProcessError`` and stop the check rather than record an overlap
+    from a broken scan. Serves PZA-FR-14.
     """
     exe = shutil.which("instinct")
     if exe is None:
