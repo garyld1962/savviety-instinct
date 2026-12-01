@@ -56,6 +56,9 @@ Audit baseline at `78edbdd` on `master`: 472 tests pass; `ruff check` and `ruff 
 - `scripts/size_check.py` — `PZA-FR-14` — the owner accepted the size-check miss for this release on 2026-11-30 (requests overlap 8 against a limit of 5); PZA-FR-14 stays reported as unmet
 - `src/savviety_instinct/report/zombie.py` — `PZA-FR-14` — the owner accepted the size-check miss for this release on 2026-11-30 (requests overlap 8 against a limit of 5); PZA-FR-14 stays reported as unmet
 - `docs/plans/2026-11-29-polyglot-zombie-alignment-traceability.md` — `PZA-FR-14` — the owner accepted the size-check miss for this release on 2026-11-30 (requests overlap 8 against a limit of 5); PZA-FR-14 stays reported as unmet
+- `src/savviety_instinct/analyze/metrics/npath.py` — `_leaf_npath` — critical — NPATH scores every MATCH and CASE as 1, so branching inside a TypeScript switch arm is uncounted; the owner accepted it for this release on 2026-12-01, because the fix changes metric code and needs a metric version bump, which this plan forbids; fixing it is a follow-up with its own version bump
+- `src/savviety_instinct/analyze/metrics/npath.py` — `_if_chain_npath` — NPATH expects ELIF and ELSE before the condition's boolean sequence and both adapters emit the boolean first, a fault that predates this plan; the owner accepted it for this release on 2026-12-01, because the fix changes metric code and needs a metric version bump, which this plan forbids; fixing it is a follow-up with its own version bump
+- `src/savviety_instinct/parse/python.py` — `_count_statements` — a decorated nested function is skipped by the statement count, a fault that predates this plan; the owner accepted it for this release on 2026-12-01, because the fix changes metric code and needs a metric version bump, which this plan forbids; fixing it is a follow-up with its own version bump
 
 ## Task 1: Make the delivery contract pass and track CLAUDE.md
 
