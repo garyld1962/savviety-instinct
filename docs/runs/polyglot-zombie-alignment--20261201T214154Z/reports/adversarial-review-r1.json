@@ -1,0 +1,62 @@
+{
+  "id": "polyglot-zombie-alignment--20261201T214154Z/adversarial-review/r1",
+  "absence_claims": [
+    {
+      "claim": "No network, file-write or config dependency in the scan path; discovery follows the PZA-FR-10 skip list.",
+      "surface": "src/savviety_instinct/cli/zombie.py"
+    },
+    {
+      "claim": "No float conversion of NPATH and no input-order dependence in the ranking key; no defect found in index arithmetic or rounding.",
+      "surface": "src/savviety_instinct/report/zombie.py"
+    }
+  ],
+  "components": [
+    "Repo config and CI",
+    "Docs and decisions",
+    "Parse adapter and Python parser",
+    "TypeScript parser",
+    "Zombie parse signals",
+    "Analyze pipeline, metrics and rules",
+    "Zombie report",
+    "CLI",
+    "Package-wide standards and audits"
+  ],
+  "considered_rejected": [
+    "scan_root in JSON echoes an absolute path when one is typed: rejected, the plan says scan_root echoes the argument as typed and the test pops it deliberately",
+    "instinct zombie does not skip __tests__/*.test.ts while instinct run does: rejected, PZA-FR-10 fixes the zombie skip list and it matches",
+    "anonymous `export default function () {}` and `export default class` methods scored without a class: rejected as spec-consistent (anonymous functions are not named Functions) and no concrete wrong score shown",
+    "Python emits only the outer ternary for a nested conditional expression while TypeScript emits two: rejected as a separate finding, Python metric output is frozen by the no-version-bump rule; folded into the ternary finding as context",
+    "NPATH MATCH/CASE fallback, NPATH ELIF ordering, Python decorated nested function statement count, PZA-FR-14 size-check miss: owner-accepted for this release"
+  ],
+  "findings": [
+    "F-2",
+    "F-3",
+    "F-4",
+    "F-5",
+    "F-6"
+  ],
+  "inspected": [
+    "git diff ce52f1f3..HEAD -- src tests scripts (three Codex reviewers, lenses Skeptic, Architect, Minimalist, run with codex exec -s read-only)",
+    "src/savviety_instinct/parse/typescript.py (_function_target, _unwrap_transparent, _collect_functions, _collect_classes, _walk_node)",
+    "src/savviety_instinct/parse/python.py (_docstring, _is_docstring_node)",
+    "src/savviety_instinct/report/zombie.py (compute, _score_function, _index_metrics, _sub_score_counts, _rank_hotspots)",
+    "src/savviety_instinct/cli/zombie.py (whole file)",
+    "src/savviety_instinct/analyze/pipeline.py (SKIP_DIRS, _discover_files, _is_skipped_by_default)",
+    "tests/integration/test_typescript_metrics.py (nestedTernary row)",
+    "tests/test_cli_zombie.py (absolute-path and wrapped-value tests)",
+    "docs/plans/2026-11-29-polyglot-zombie-alignment.md accepted-findings list (to exclude owner-accepted faults)",
+    "docs/prds/polyglot-zombie-alignment/PRD.md (PZA-FR-10 skip list)"
+  ],
+  "not_verified": [
+    "Repo config and CI: .github/workflows/ci.yml, pyproject.toml, uv.lock, .gitignore",
+    "docs/size-check.md and docs/plans/2026-11-29-polyglot-zombie-alignment-traceability.md",
+    "scripts/size_check.py",
+    "src/savviety_instinct/storage/** and analyze/persistence.py beyond the reviewers' diff read",
+    "analyze/metrics/* beyond the reviewers' diff read",
+    "src/savviety_instinct/parse/doc_quality.py classification thresholds",
+    "The full test suite was not run; Codex reviewers could not run uv in the read-only sandbox, so every finding was reproduced by the lead with uv run python"
+  ],
+  "outcome": "Needs changes",
+  "round": 1,
+  "stage": "Adversarial review"
+}

@@ -1,0 +1,151 @@
+{
+  "id": "polyglot-zombie-alignment--20261201T214154Z/professional-review/r1",
+  "absence_claims": [],
+  "components": [
+    "Repo config and CI",
+    "Docs and decisions",
+    "Parse adapter and Python parser",
+    "TypeScript parser",
+    "Zombie parse signals",
+    "Analyze pipeline, metrics and rules",
+    "Zombie report",
+    "CLI",
+    "Package-wide standards and audits"
+  ],
+  "considered_rejected": [
+    "Large size of typescript.py (1294 lines) as a weakness: it mirrors python.py structure and splitting was not asked for",
+    "Standards-wide docstring coverage as a weakness: enforced by tests/test_docstring_standard.py"
+  ],
+  "findings": [
+    "F-12",
+    "F-13",
+    "F-14",
+    "F-15",
+    "F-16",
+    "F-17",
+    "F-18",
+    "F-19",
+    "F-20",
+    "F-21",
+    "F-22"
+  ],
+  "grades": [
+    {
+      "axes": {
+        "abstraction": "LanguageAdapter Protocol keeps metrics language-neutral",
+        "clarity": "python.py:540 _count_silent_handlers docstring states why nested scopes are walked",
+        "documentation": "docstrings carry reasoning and Serves PZA-FR-7 citations",
+        "forethought": "python.py:540 counts handlers in nested functions so wrappers cannot hide swallowed errors",
+        "idiom": "adapter.py:67 _register rejects a claimed extension; Protocol-based LanguageAdapter at adapter.py:25",
+        "judgment": "python.py:569 _is_silent_statement keeps a closed, documented allow-list",
+        "scope-discipline": "python.py diff is large (635 lines changed) but mostly docstring and reasoning retrofit under the documentation standard",
+        "testability": "tests/test_parse_adapter.py _ClashingAdapter exercises the registry seam"
+      },
+      "component": "Parse adapter and Python parser",
+      "grade": "senior"
+    },
+    {
+      "axes": {
+        "abstraction": "single 1294-line module holds walking, doc lookup, masking and delegation logic",
+        "clarity": "typescript.py symbol layout (_walk_if, _walk_else, _walk_switch, _walk_try) mirrors the Python walker",
+        "documentation": "docstring at typescript.py:678 explains the rule and points to the Python twin",
+        "forethought": "deep-expression and long else-if tests in tests/test_parse_typescript.py guard recursion",
+        "idiom": "explicit-stack walks (_PendingCfn, _Step) instead of recursion",
+        "judgment": "typescript.py:933 _parse_tolerating_grammar_gaps handles known grammar gaps with fixtures in tests/fixtures/typescript/grammar_gaps",
+        "scope-discipline": "new adapter with fixtures; no unrelated edits seen",
+        "testability": "test_rename_leaves_shape_metrics_unchanged property test plus per-feature fixtures"
+      },
+      "component": "TypeScript parser",
+      "grade": "senior"
+    },
+    {
+      "axes": {
+        "abstraction": "doc_quality is shared by both adapters; silent-handler detection is not",
+        "clarity": "doc_quality.py:192 classify_doc_quality and :212 _is_parrot are small named steps",
+        "documentation": "module is covered by the docstring standard test",
+        "forethought": "tests/test_parse_doc_quality.py covers citation forms and camelCase/underscore splitting",
+        "idiom": "pure functions over strings",
+        "judgment": "the parrot rule is a fixed overlap threshold with tests at exactly 70% and one word under",
+        "scope-discipline": "signals added only for the requested Zombie report",
+        "testability": "classification has no parser dependency, so it is tested directly"
+      },
+      "component": "Zombie parse signals",
+      "grade": "senior"
+    },
+    {
+      "axes": {
+        "abstraction": "discovery policy is split between pipeline and CLI",
+        "clarity": "pipeline.py:154 _is_skipped_by_default docstring states what is skipped and what it costs",
+        "documentation": "docstrings explain tradeoffs including the suppress: [] limitation",
+        "forethought": "_is_suppressed handles the leading '**/' root case with a regression test",
+        "idiom": "typescript.yaml rules table loaded by load_cognitive_rules; test_python_table_unchanged guards it",
+        "judgment": "discovery keyed on registered_extensions (pipeline.py:141) rather than a hard-coded glob",
+        "scope-discipline": "Python discovery kept byte-identical by design",
+        "testability": "tests/test_analyze_pipeline.py covers skip dirs, .d.ts and root named like a skip dir"
+      },
+      "component": "Analyze pipeline, metrics and rules",
+      "grade": "senior"
+    },
+    {
+      "axes": {
+        "abstraction": "compute(results, metrics, ...) depends on metric names as strings",
+        "clarity": "report/zombie.py symbols _sub_score_counts, _rank_hotspots, _score_function are single-purpose",
+        "documentation": "not opened in detail; relies on the standard test",
+        "forethought": "tests cover npath beyond float range, half-up rounding, and missing metric values",
+        "idiom": "frozen dataclasses and StrEnum for SeverityBand",
+        "judgment": "scoring uses Fraction (_strength at :250) and immutable constants (_HINTS via MappingProxyType at :115)",
+        "scope-discipline": "report module added with its own tests only",
+        "testability": "compute takes parse results and metric rows, with no I/O; property tests check shuffle invariance"
+      },
+      "component": "Zombie report",
+      "grade": "senior"
+    },
+    {
+      "axes": {
+        "abstraction": "CLI owns _LANGUAGE_OF_EXTENSION and its own read/parse loop",
+        "clarity": "cli/zombie.py discover and scan docstrings explain skip rules and the RecursionError history",
+        "documentation": "docstrings present with Serves citations",
+        "forethought": "unreadable files are counted and noted on stderr; tests cover missing path and deep nesting",
+        "idiom": "typer with StrEnum OutputFormat",
+        "judgment": "zombie_cmd imports cli.zombie lazily and only registers",
+        "scope-discipline": "discovery and language mapping reimplemented in the CLI instead of reusing the pipeline",
+        "testability": "scan, to_json and render_rich are separate functions, tested through the CLI"
+      },
+      "component": "CLI",
+      "grade": "mid"
+    },
+    {
+      "axes": {
+        "abstraction": "audit helpers are local to tests",
+        "clarity": "tests/test_docstring_standard.py separates _public_nodes, _documented_nodes and test_citations_resolve",
+        "documentation": "[inferred] markers and Serves citations spread across src/savviety_instinct",
+        "forethought": "test_zombie_opens_no_sockets extends the network guard to the new command",
+        "idiom": "AST-based audit of the source tree",
+        "judgment": "standards enforced by tests (test_docstring_standard, test_no_network, test_self_audit) rather than review",
+        "scope-discipline": "package-wide docstring rewrite touches many metric and storage files with no logic change; large but required by PZA-FR-2",
+        "testability": "audits run against the real tree and fail with a precise symbol"
+      },
+      "component": "Package-wide standards and audits",
+      "grade": "senior"
+    }
+  ],
+  "inspected": [
+    "git diff --stat ce52f1f..HEAD (non-docs)",
+    "src/savviety_instinct/cli/zombie.py (discover, scan)",
+    "src/savviety_instinct/analyze/pipeline.py (_discover_files, _is_skipped_by_default, SKIP_DIRS)",
+    "src/savviety_instinct/parse/python.py (silent-handler helpers)",
+    "src/savviety_instinct/parse/typescript.py (silent-handler helpers, symbol layout)",
+    "src/savviety_instinct/report/zombie.py (symbol layout only)",
+    "src/savviety_instinct/parse/doc_quality.py (symbol layout only)"
+  ],
+  "not_verified": [
+    "Repo config and CI: pyproject.toml, uv.lock, .github/workflows/ci.yml, .gitignore, CLAUDE.md not opened; no grade given",
+    "Docs and decisions: docs only, excluded from grading",
+    "Bodies of report/zombie.py, doc_quality.py, metrics/*, rules.py, persistence.py, storage/*, config/* read only by symbol list and diff stat",
+    "Test files not opened; testability grades rest on test names and fixture layout",
+    "Contract compliance not assessed (no requirements_source supplied)"
+  ],
+  "outcome": "Approve",
+  "round": 1,
+  "stage": "Professional review"
+}

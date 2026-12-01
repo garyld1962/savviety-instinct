@@ -1,0 +1,38 @@
+{
+  "id": "polyglot-zombie-alignment--20261201T214154Z/milestone-review/r2",
+  "absence_claims": [
+    {
+      "claim": "The range contains no commits and no changed files: HEAD resolves to 5d226d1e59682f545b64045f9e95e97d62eb8493.",
+      "surface": "git diff 5d226d1e59682f545b64045f9e95e97d62eb8493..HEAD"
+    }
+  ],
+  "components": [
+    "Repo config and CI",
+    "Docs and decisions",
+    "Parse adapter and Python parser",
+    "TypeScript parser",
+    "Zombie parse signals",
+    "Analyze pipeline, metrics and rules",
+    "Zombie report",
+    "CLI",
+    "Package-wide standards and audits"
+  ],
+  "considered_rejected": [
+    "Reviewing the whole branch against master instead of the given range: rejected because the task fixes the range at 5d226d1..HEAD, and widening it would review commits this round did not ask for",
+    "Dispatching concept/security, concept/correctness and concept/tests on an empty diff: rejected because the skill says not to dispatch an empty review"
+  ],
+  "findings": [],
+  "inspected": [
+    "git log 5d226d1e59682f545b64045f9e95e97d62eb8493..HEAD (no commits)",
+    "git diff --stat 5d226d1e59682f545b64045f9e95e97d62eb8493..HEAD (empty)",
+    "git rev-parse HEAD (= 5d226d1e59682f545b64045f9e95e97d62eb8493)",
+    ".claude/skills/domain-review/profiles/breakpoint.yaml"
+  ],
+  "not_verified": [
+    "All component files listed in the task (src/savviety_instinct/**, tests/**, scripts/size_check.py, CI and repo config): the range 5d226d1..HEAD has no changed files to review because HEAD is the base commit, so no domain worker was dispatched",
+    "Untracked working-tree files (docs/runs/polyglot-zombie-alignment--20261201T214154Z/, repomix-output.xml): they are not in the commit range under review, and docs/runs/** is excluded"
+  ],
+  "outcome": "Approve",
+  "round": 2,
+  "stage": "Milestone review"
+}

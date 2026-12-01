@@ -1,0 +1,55 @@
+{
+  "id": "polyglot-zombie-alignment--20261201T214154Z/prd-acceptance/r1",
+  "absence_claims": [],
+  "components": [
+    "Repo config and CI",
+    "Docs and decisions",
+    "Parse adapter and Python parser",
+    "TypeScript parser",
+    "Zombie parse signals",
+    "Analyze pipeline, metrics and rules",
+    "Zombie report",
+    "CLI",
+    "Package-wide standards and audits"
+  ],
+  "considered_rejected": [
+    "ADR-011 is an extra ADR beyond the ten locked decisions; the criterion requires one ADR per locked decision, which is met, so no finding",
+    "Python metric-value regression claim in the AERS matrix is not an acceptance criterion, so not raised"
+  ],
+  "findings": [
+    "F-32"
+  ],
+  "inspected": [
+    "AC-01 lint/build/test/probes: ruff, format, mypy, uv build, pytest (865 passed), both runtime probes exit 0",
+    "AC-02 CLAUDE.md tracked (git ls-files), default_branch: master",
+    "AC-03 docs/decisions/INDEX.md lists ADR-001..010 for D1..D10 (plus ADR-011); docs/01..05 have no diff vs master",
+    "AC-04 FR citations in CLAUDE.md and src: all unprefixed FR/NFR numbers resolve in docs/02-prd.md",
+    "AC-05 duplicate-extension registration test (test_register_rejects_already_claimed_extension) passes",
+    "AC-06 extension resolution tests for .ts/.mts/.cts/.tsx, .d.ts and .js skip pass",
+    "AC-07 TSX no-syntax-error tests pass",
+    "AC-08 rename-invariance property test passes",
+    "AC-09 all nine metrics on TypeScript fixtures test passes",
+    "AC-10 anonymous callback and named wrapped function tests pass",
+    "AC-11 silent exception tests pass in both languages",
+    "AC-12 doc quality / parrot boundary tests pass",
+    "AC-13 clone group tests pass",
+    "AC-14 weights total and band boundary tests pass",
+    "AC-15 byte-identical JSON test passes",
+    "AC-16 hotspot uniqueness and ranking tests pass",
+    "AC-17 relative path test passes",
+    "AC-18 empty folder tests exist and pass",
+    "AC-19 fail-above threshold test passes",
+    "AC-20 scan_writes_nothing snapshot test passes",
+    "AC-21 test_no_network.py test_zombie_opens_no_sockets passes",
+    "AC-22 self-audit: uv run instinct zombie src/ --fail-above 19 exits 0 (index 17, HEALTHY); ci.yml line 23 runs it",
+    "AC-23 size check: docs/size-check.md result and scripts/size_check.py"
+  ],
+  "not_verified": [
+    "Clean-clone behaviour was checked in the working tree, not a fresh clone",
+    "Size check was not re-run (needs network to clone); the recorded result in docs/size-check.md was used",
+    "Ontology OC- items were not derived separately; the task asked for Acceptance Criteria only"
+  ],
+  "outcome": "Needs changes",
+  "round": 1,
+  "stage": "PRD acceptance"
+}

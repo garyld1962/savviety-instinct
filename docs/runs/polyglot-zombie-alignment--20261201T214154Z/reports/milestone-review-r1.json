@@ -1,0 +1,83 @@
+{
+  "id": "polyglot-zombie-alignment--20261201T214154Z/milestone-review/r1",
+  "absence_claims": [
+    {
+      "claim": "No network imports or file writes; output cells are escaped before Rich renders them.",
+      "surface": "src/savviety_instinct/cli/zombie.py"
+    },
+    {
+      "claim": "No float conversion of metric values before trip comparisons; arithmetic for the index uses Fraction.",
+      "surface": "src/savviety_instinct/report/zombie.py"
+    }
+  ],
+  "components": [
+    "Repo config and CI",
+    "Docs and decisions",
+    "Parse adapter and Python parser",
+    "TypeScript parser",
+    "Zombie parse signals",
+    "Analyze pipeline, metrics and rules",
+    "Zombie report",
+    "CLI",
+    "Package-wide standards and audits"
+  ],
+  "considered_rejected": [
+    "concept/correctness: NPATH ignores the bodies of TypeScript switch arms (MATCH/CASE fall to the leaf fallback of 1), so control flow inside a switch never reaches the black-hole NPATH rule. Rejected: the integration table documents and pins this (flow.ts pick, nesting.ts nestedSwitch), the PRD forbids editing the metric, and the cognitive rule still counts the arms.",
+    "concept/correctness: `instinct zombie` scans *.test.ts and __tests__ while `instinct run` skips them. Rejected: PZA-FR-10 fixes the zombie skip list and the PRD lists skipping test files as a non-goal and a known risk.",
+    "concept/correctness: in cli/zombie.scan the MODULE artifact path is str(Path(rel)) while ParseResult.file_path is the posix rel, so on Windows the by_file join would miss files in subdirectories and ravioli_bimodal would never trip. Rejected: CI and the documented targets are Linux only and no Windows support is stated; noted for the full review.",
+    "concept/correctness: _CITATION in doc_quality.py has no word boundaries, so text such as 'XFR-3' counts as a citation. Rejected: no realistic false REASONED verdict found; low impact.",
+    "concept/correctness: '.d.mts' and '.d.cts' declaration files are scanned. Rejected: the PRD skip list names only *.d.ts.",
+    "concept/security: scan follows the user-given path and reads files; os.walk does not follow symlinked directories, output is Rich-escaped, and no network or file writes occur (test_scan_writes_nothing, test_zombie_opens_no_sockets). No security finding.",
+    "concept/security: JSON output echoes scan_root as typed, which may be an absolute path. Rejected: documented contract ('the scan argument as the user typed it') and the test strips only that field.",
+    "concept/correctness: grammar-gap masking could hide a real syntax error. Rejected after probes: `{x && }`, `<div & >`, `<div && ...>`, broken `export type * frm` and the masked-comparison case all still report errors; valid gaps parse clean.",
+    "concept/correctness: run_zombie's `str(path) if str(path) != \"\" else \".\"` is dead code since Path('') is '.'. Rejected: harmless, not a correctness fault."
+  ],
+  "findings": [
+    "F-1"
+  ],
+  "inspected": [
+    "src/savviety_instinct/report/zombie.py (full file)",
+    "src/savviety_instinct/cli/zombie.py (full file)",
+    "src/savviety_instinct/parse/doc_quality.py (full file)",
+    "src/savviety_instinct/parse/adapter.py (full file)",
+    "src/savviety_instinct/parse/typescript.py lines 670-990 (silent handlers, logging calls, doc-comment attachment, grammar-gap masking, syntax errors)",
+    "src/savviety_instinct/parse/python.py _count_silent_handlers, _is_silent_statement, _is_empty_value, _is_logging_call",
+    "src/savviety_instinct/parse/types.py LOGGING_METHOD_NAMES",
+    "src/savviety_instinct/analyze/pipeline.py (diff, _discover_files, _is_skipped_by_default, _is_source_file, _is_suppressed, build_artifacts)",
+    "src/savviety_instinct/analyze/persistence.py (diff)",
+    "src/savviety_instinct/analyze/rules.py (diff)",
+    "src/savviety_instinct/analyze/metrics/cognitive.py (diff)",
+    "src/savviety_instinct/analyze/metrics/npath.py (full file)",
+    "src/savviety_instinct/analyze/metrics/_resolve.py (full file)",
+    "src/savviety_instinct/core/cognitive_rules/typescript.yaml",
+    "src/savviety_instinct/core/types.py (diff, first 80 lines)",
+    ".github/workflows/ci.yml",
+    "tests/test_cli_zombie.py lines 1-300",
+    "tests/test_self_audit.py",
+    "tests/test_no_network.py test_zombie_opens_no_sockets",
+    "tests/integration/test_typescript_metrics.py lines 160-240 (structural value table)",
+    "tests/fixtures/typescript/nesting.ts",
+    "tests/test_report_zombie_properties.py lines 1-60",
+    "tests/test_parse_typescript_properties.py hypothesis settings",
+    "docs/prds/polyglot-zombie-alignment/PRD.md PZA-FR-10 and non-goals (skip list, test files)",
+    "Full test suite run: uv run pytest -> 865 passed",
+    "Runtime probes of TS grammar-gap masking (JSX &/&&, export type *, typeof import type args, broken comparisons) and TS doc-comment attachment (decorated method, line comments, exported arrow, export default)"
+  ],
+  "not_verified": [
+    "src/savviety_instinct/parse/typescript.py lines 1-669 and 990-1293 (control-flow walk, delegation classification, function/class/call-site collection) beyond what the passing tests and probes exercise",
+    "src/savviety_instinct/parse/python.py outside the silent-handler helpers (control-flow walk, docstring extraction, function collection refactor)",
+    "src/savviety_instinct/parse/hashing.py",
+    "src/savviety_instinct/analyze/metrics/cyclomatic.py, max_nesting_depth.py, function_length_bimodality.py, identifier_quality.py, median_function_length.py, statement_count.py, trivial_delegation_ratio.py",
+    "src/savviety_instinct/cli/app.py",
+    "src/savviety_instinct/config/**, storage/**, graph/** diffs (mostly docstring changes)",
+    "scripts/size_check.py",
+    "tests/test_report_zombie.py, tests/test_parse_typescript.py, tests/test_parse_doc_quality.py, tests/test_parse_silent_exceptions.py, tests/test_analyze_pipeline.py, tests/test_analyze_rules.py, tests/test_parse_adapter.py, tests/test_docstring_standard.py (read only via test names and suite pass)",
+    "tests/test_cli_zombie.py after line 300",
+    "tests/fixtures/typescript/** other than nesting.ts; tests/fixtures/python/zombie/**, tests/fixtures/typescript/zombie/**",
+    "pyproject.toml, uv.lock, CLAUDE.md, .gitignore, docs/size-check.md, traceability doc",
+    "Behaviour on Windows (no Windows run available)"
+  ],
+  "outcome": "Approve",
+  "round": 1,
+  "stage": "Milestone review"
+}

@@ -160,5 +160,31 @@
         "confidence": "high"
       }
     ]
+  },
+  {
+    "run": "polyglot-zombie-alignment--20261201T214154Z",
+    "run_folder": "docs/runs/polyglot-zombie-alignment--20261201T214154Z/",
+    "plan_slug": "polyglot-zombie-alignment",
+    "verdict": "WARN",
+    "gate_state": "Success",
+    "trigger": "verdict-warn",
+    "recommendations": [
+      {
+        "id": "R-001",
+        "target": "execute-plan-skill",
+        "type": "tune-trigger",
+        "summary": "PRD acceptance should match an unmet criterion against the plan's Expected Findings by requirement id, so an owner-accepted miss does not set WARN again",
+        "actionable": true,
+        "confidence": "medium"
+      },
+      {
+        "id": "R-002",
+        "target": "claude-md/commands",
+        "type": "tune-threshold",
+        "summary": "Set fix_line: high for this repo so a major Finding with a reproduction, such as F-4, gets its 2 fix attempts",
+        "actionable": true,
+        "confidence": "medium"
+      }
+    ]
   }
 ]
