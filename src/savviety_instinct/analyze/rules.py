@@ -45,6 +45,7 @@ class CognitiveRules:
     increments: Mapping[ControlFlowNodeKind, CognitiveIncrement]
 
 
+#: The cognitive rule file under ``core/cognitive_rules/`` for each language.
 _LANG_TO_FILENAME: dict[Language, str] = {
     Language.PYTHON: "python.yaml",
     Language.TYPESCRIPT: "typescript.yaml",

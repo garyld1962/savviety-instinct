@@ -52,6 +52,7 @@ def test_load_is_cached() -> None:
 
 
 def test_typescript_rules_cover_every_kind() -> None:
+    """The TypeScript rule table has an increment for every control-flow kind."""
     rules = load_cognitive_rules(Language.TYPESCRIPT)
     assert rules.language == Language.TYPESCRIPT
     assert set(rules.increments) == set(ControlFlowNodeKind)
@@ -102,6 +103,7 @@ function pick(kind: number, flag: boolean): string {
 
 
 def test_python_table_unchanged() -> None:
+    """The Python table keeps its ``MATCH``, ``CASE`` and ``EXCEPT`` increments."""
     inc = load_cognitive_rules(Language.PYTHON).increments
     assert inc[ControlFlowNodeKind.MATCH].base == 0
     assert inc[ControlFlowNodeKind.CASE].base == 1

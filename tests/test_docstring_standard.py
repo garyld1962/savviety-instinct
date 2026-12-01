@@ -24,26 +24,39 @@ from pathlib import Path
 
 import pytest
 
+#: The repository root.
 _REPO_ROOT = Path(__file__).resolve().parent.parent
+#: The runtime package directory the gate walks.
 _SRC_ROOT = _REPO_ROOT / "src" / "savviety_instinct"
+#: The PRD file whose requirement numbers citations are checked against.
 _PRD = _REPO_ROOT / "docs" / "02-prd.md"
 
-# The lookbehind stops ``FR-2`` matching inside ``PZA-FR-2`` or ``NFR-2``.
+#: Matches a requirement citation and captures its kind and number.
+#: The lookbehind stops ``FR-2`` matching inside ``PZA-FR-2`` or ``NFR-2``.
 _CITATION = re.compile(r"(?<![\w-])(PZA-FR|NFR|FR)-(\d+)\b")
+#: Matches the ``Serves <citation>`` phrase a docstring must carry.
 _SERVES = re.compile(r"Serves\s+(?:PZA-FR|NFR|FR)-\d+")
+#: The highest ``PZA-FR`` number that exists.
 _PZA_MAX = 14
 
+#: The :mod:`ast` node types that can carry a docstring.
 _DocNode = ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef
 
 
+#: The migrations directory, which the gate leaves out.
 _FROZEN = _SRC_ROOT / "storage" / "migrations"
 
 
 def _source_files() -> list[Path]:
+    """Return every ``.py`` file under the package, without the migrations, in sorted order."""
     return sorted(p for p in _SRC_ROOT.rglob("*.py") if not p.is_relative_to(_FROZEN))
 
 
 def _public_nodes(body: list[ast.stmt], prefix: str) -> Iterator[tuple[str, _DocNode]]:
+    """Yield the qualified name and node of each public class and function in `body`.
+
+    Recurses into public classes; names with a leading ``_`` are left out.
+    """
     for node in body:
         if not isinstance(node, ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
             continue
@@ -56,26 +69,32 @@ def _public_nodes(body: list[ast.stmt], prefix: str) -> Iterator[tuple[str, _Doc
 
 
 def _documented_nodes(path: Path) -> Iterator[tuple[str, _DocNode]]:
+    """Yield the module node of `path`, then each of its public classes and functions."""
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     yield "<module>", tree
     yield from _public_nodes(tree.body, "")
 
 
 def _prd_numbers() -> set[str]:
+    """Return the ``FR-<n>`` and ``NFR-<n>`` citations found in the PRD."""
     text = _PRD.read_text(encoding="utf-8")
     return {f"{kind}-{n}" for kind, n in _CITATION.findall(text) if kind != "PZA-FR"}
 
 
+#: The source files the tests are parametrized over.
 _FILES = _source_files()
+#: The test id of each file: its path relative to the package.
 _IDS = [str(p.relative_to(_SRC_ROOT)) for p in _FILES]
 
 
 def test_source_tree_is_not_empty() -> None:
+    """The walk finds at least one source file."""
     assert _FILES, f"no Python files found under {_SRC_ROOT}"
 
 
 @pytest.mark.parametrize("path", _FILES, ids=_IDS)
 def test_public_surface_has_docstrings_with_serves(path: Path) -> None:
+    """The module and each public class and function have a docstring with a ``Serves`` citation."""
     problems: list[str] = []
     for qualname, node in _documented_nodes(path):
         doc = ast.get_docstring(node)
@@ -123,6 +142,7 @@ def test_public_surface_is_reasoned(path: Path) -> None:
 
 @pytest.mark.parametrize("path", _FILES, ids=_IDS)
 def test_citations_resolve(path: Path) -> None:
+    """Every citation is a ``PZA-FR`` number from 1 to 14 or a number found in the PRD."""
     known = _prd_numbers()
     bad: list[str] = []
     for kind, n in _CITATION.findall(path.read_text(encoding="utf-8")):

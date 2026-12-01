@@ -18,6 +18,7 @@ from typer.testing import CliRunner
 
 from savviety_instinct.cli.app import app
 
+#: The repository root, used as the working directory of the scan.
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 
 

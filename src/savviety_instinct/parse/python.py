@@ -7,7 +7,8 @@ Responsibilities (arch §5.5):
 - Report syntax errors as ParseError, not exceptions.
 
 Intra-file resolution: a CallSite is `is_resolved=True` iff its `callee_name`
-matches a FunctionDef.name defined in the same file at any scope. Cross-file
+names a top-level FunctionDef of the same file or a method of the caller's
+own class. Cross-file
 resolution is deferred (Scope Decision #2). Serves FR-1, FR-5 and PZA-FR-3.
 """
 
@@ -166,6 +167,7 @@ class PythonAdapter:
 
 
 def _source_range(node: Node, file_path: str) -> SourceRange:
+    """Return the range of `node`, with 1-based lines and a 0-based start column."""
     start, end = node.start_point, node.end_point
     return SourceRange(
         file_path=file_path,
@@ -932,6 +934,11 @@ def _collect_classes(
     file_path: str,
     functions: tuple[FunctionDefNode, ...],
 ) -> list[ClassDefNode]:
+    """Return a Class for every class definition in `tree`, at any depth.
+
+    Each Class carries the qualified names of the `functions` it encloses and
+    the doc quality of its docstring.
+    """
     out: list[ClassDefNode] = []
     method_index: dict[str, list[str]] = {}
     for fn in functions:

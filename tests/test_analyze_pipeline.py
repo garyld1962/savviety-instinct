@@ -138,6 +138,7 @@ def test_discover_files_default_skips_leave_python_files_alone(tmp_path: Path) -
 
 
 def test_discover_files_scans_a_root_named_like_a_skip_directory(tmp_path: Path) -> None:
+    """A root directory called ``build`` is still scanned for its files."""
     root = tmp_path / "build"
     root.mkdir()
     (root / "app.ts").write_text("")
@@ -145,6 +146,7 @@ def test_discover_files_scans_a_root_named_like_a_skip_directory(tmp_path: Path)
 
 
 def test_discover_files_selects_only_registered_extensions(tmp_path: Path) -> None:
+    """Discovery returns ``.py`` files and leaves out ``.rs`` and ``.txt``, as a root too."""
     (tmp_path / "a.py").write_text("x = 1\n")
     (tmp_path / "b.rs").write_text("fn main() {}\n")
     (tmp_path / "notes.txt").write_text("hi\n")

@@ -35,6 +35,7 @@ from savviety_instinct.core.types import AnalysisContext, Language
 from savviety_instinct.parse.adapter import get_adapter
 from savviety_instinct.report.zombie import ZombieReport, compute
 
+#: The line the rich output prints to label the Zombie Index as a heuristic.
 _HEURISTIC_NOTE: Final = "Heuristic: the Zombie Index is a ranking aid, not a verdict."
 
 _LANGUAGES: Final = {"python": Language.PYTHON, "typescript": Language.TYPESCRIPT}
@@ -53,7 +54,9 @@ _LANGUAGE_OF_EXTENSION: Final = {
 class OutputFormat(StrEnum):
     """Output formats for ``instinct zombie``; a closed enum so Typer rejects others with exit 2. Serves PZA-FR-10."""
 
+    #: A formatted report for a terminal.
     RICH = "rich"
+    #: One JSON document on stdout.
     JSON = "json"
 
 
@@ -85,6 +88,7 @@ def discover(root: Path, languages: frozenset[Language]) -> list[tuple[Path, str
     found: list[tuple[Path, str]] = []
 
     def wanted(name: str) -> bool:
+        """Return whether `name` is in a selected language and is not a ``.d.ts`` file."""
         lang = _LANGUAGE_OF_EXTENSION.get(PurePosixPath(name).suffix)
         return lang in languages and not name.endswith(".d.ts")
 

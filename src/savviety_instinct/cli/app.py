@@ -2,15 +2,17 @@
 
 Commands:
     instinct version   — print tool version and every registered metric version
+    instinct --version — the same output as ``instinct version``
     instinct zombie    — score a tree for Zombie Code without storing anything
     instinct init      — scaffold .instinct/config.yaml and .gitignore entries
+    instinct run       — print metrics for a tree and store them in .instinct/instinct.db
     instinct sync      — R2 reserved; prints "not available in this release"
     instinct curate    — R3 reserved
     instinct suggest   — R4 reserved
     instinct apply     — R4 reserved
     instinct serve     — R5 reserved (MCP)
 
-MVP commands that are not yet implemented in this slice (`run`, `report`,
+MVP commands that are not yet implemented in this slice (`report`,
 `explain`, `trend`, `vacuum`, `rebuild-db`) are intentionally NOT registered;
 Typer's default unknown-command error is sufficient.
 
@@ -227,8 +229,8 @@ def zombie_cmd(
     \f
 
     Registration only: the scan lives in ``cli/zombie.py``, imported here so
-    ``--help`` stays fast. ``--format`` is validated there as an enum, a bad
-    value exiting 2. Serves PZA-FR-10 and PZA-FR-11.
+    ``--help`` stays fast. ``--format`` is checked here against the
+    ``OutputFormat`` enum defined there, a bad value exiting 2. Serves PZA-FR-10 and PZA-FR-11.
     """
     from savviety_instinct.cli.zombie import OutputFormat, run_zombie
 

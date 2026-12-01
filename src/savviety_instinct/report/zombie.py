@@ -147,9 +147,13 @@ class SeverityBand(StrEnum):
     Serves PZA-FR-8.
     """
 
+    #: Index below 20.
     HEALTHY = "HEALTHY"
+    #: Index from 20 to 44.
     DRIFTING = "DRIFTING"
+    #: Index from 45 to 69.
     INFECTED = "INFECTED"
+    #: Index of 70 or more.
     CRITICAL = "CRITICAL"
 
 

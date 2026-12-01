@@ -22,15 +22,19 @@ from savviety_instinct.parse.types import (
 )
 from savviety_instinct.parse.typescript import TSX_ADAPTER, TYPESCRIPT_ADAPTER
 
+#: The directory holding the TypeScript fixtures.
 FIXTURES = Path(__file__).parent / "fixtures" / "typescript"
+#: Short alias for :class:`ControlFlowNodeKind`.
 K = ControlFlowNodeKind
 
 
 def _ts(name: str) -> ParseResult:
+    """Parse the fixture called `name` with the ``typescript`` adapter."""
     return TYPESCRIPT_ADAPTER.parse_path(FIXTURES / name)
 
 
 def _kinds(nodes: tuple[ControlFlowNode, ...]) -> Counter[ControlFlowNodeKind]:
+    """Count the control-flow nodes of each kind in `nodes` and all their children."""
     counts: Counter[ControlFlowNodeKind] = Counter()
     for node in nodes:
         counts[node.kind] += 1
@@ -39,17 +43,20 @@ def _kinds(nodes: tuple[ControlFlowNode, ...]) -> Counter[ControlFlowNodeKind]:
 
 
 def _fn_kinds(result: ParseResult, name: str) -> Counter[ControlFlowNodeKind]:
+    """Count the control-flow kinds in the Function called `name`."""
     fn = next(f for f in result.functions if f.name == name)
     return _kinds(fn.control_flow)
 
 
 def test_both_adapters_report_typescript_language() -> None:
+    """Both adapters, and a result parsed by one, report ``Language.TYPESCRIPT``."""
     assert TYPESCRIPT_ADAPTER.language is Language.TYPESCRIPT
     assert TSX_ADAPTER.language is Language.TYPESCRIPT
     assert _ts("forms.ts").language is Language.TYPESCRIPT
 
 
 def test_each_named_function_form_yields_one_function() -> None:
+    """``forms.ts`` yields one Function per named form, in source order, with no error."""
     result = _ts("forms.ts")
     names = [f.qualified_name for f in result.functions]
     assert names == [
@@ -66,6 +73,7 @@ def test_each_named_function_form_yields_one_function() -> None:
 
 
 def test_anonymous_callback_yields_no_function_and_counts_toward_enclosing() -> None:
+    """The callback is no Function; its ``if`` and identifier belong to ``withCallback``."""
     result = _ts("forms.ts")
     assert "i" not in {f.name for f in result.functions}
     fn = next(f for f in result.functions if f.name == "withCallback")
@@ -74,6 +82,7 @@ def test_anonymous_callback_yields_no_function_and_counts_toward_enclosing() -> 
 
 
 def test_classes_and_abstract_classes_with_method_names() -> None:
+    """``component.tsx`` yields both classes with the qualified names of their methods."""
     result = TSX_ADAPTER.parse_path(FIXTURES / "component.tsx")
     by_name = {c.name: c for c in result.classes}
     assert set(by_name) == {"Panel", "Shape"}
@@ -83,20 +92,24 @@ def test_classes_and_abstract_classes_with_method_names() -> None:
 
 
 def test_valid_tsx_yields_no_parse_error() -> None:
+    """``component.tsx`` parses without error and yields the ``Counter`` Function."""
     result = TSX_ADAPTER.parse_path(FIXTURES / "component.tsx")
     assert result.ok
     assert "Counter" in {f.name for f in result.functions}
 
 
 def test_if_else_if_else_mapping() -> None:
+    """``if`` / ``else if`` / ``else`` map to ``IF``, ``ELIF`` and ``ELSE``."""
     assert _fn_kinds(_ts("flow.ts"), "branches") == Counter({K.IF: 1, K.ELIF: 1, K.ELSE: 1})
 
 
 def test_loop_mapping_do_while_is_while() -> None:
+    """The two ``for`` loops map to ``FOR``; ``while`` and ``do…while`` both map to ``WHILE``."""
     assert _fn_kinds(_ts("flow.ts"), "loops") == Counter({K.FOR: 2, K.WHILE: 2})
 
 
 def test_catch_is_except() -> None:
+    """``try`` maps to ``TRY`` and ``catch`` to ``EXCEPT``."""
     assert _fn_kinds(_ts("flow.ts"), "guarded") == Counter({K.TRY: 1, K.EXCEPT: 1})
 
 
@@ -229,15 +242,18 @@ def test_wrapped_function_value_is_a_named_function() -> None:
 
 
 def test_wrapped_non_function_value_is_not_a_function() -> None:
+    """A parenthesized, cast value that is not a function yields no Function."""
     result = TYPESCRIPT_ADAPTER.parse_source(b"const n = (1 + 2) as number;", "f.ts")
     assert result.ok and result.functions == ()
 
 
 def test_switch_is_match_and_each_arm_is_case() -> None:
+    """``switch`` maps to ``MATCH`` and each of its three arms to ``CASE``."""
     assert _fn_kinds(_ts("flow.ts"), "pick") == Counter({K.MATCH: 1, K.CASE: 3})
 
 
 def test_ternary_and_boolean_sequences() -> None:
+    """``pickValue`` has two ternaries and one boolean sequence."""
     counts = _fn_kinds(_ts("flow.ts"), "pickValue")
     assert counts[K.TERNARY] == 2
     # `(a ?? b ?? t) && (a || b)` is one sequence.
@@ -280,6 +296,7 @@ def test_nullish_chain_alone_is_one_boolean_sequence() -> None:
 
 
 def test_delegation_kinds() -> None:
+    """Each function in ``delegation.ts`` gets its expected delegation kind."""
     result = _ts("delegation.ts")
     kinds = {f.name: f.delegation_kind for f in result.functions}
     assert kinds["passthrough"] is DelegationKind.RETURN_PASSTHROUGH
@@ -291,6 +308,7 @@ def test_delegation_kinds() -> None:
 
 
 def test_statement_count_and_call_sites() -> None:
+    """``POST`` has two statements and owns the one call to ``fetchBody``."""
     result = _ts("forms.ts")
     fn = next(f for f in result.functions if f.name == "POST")
     assert fn.statement_count == 2
@@ -356,6 +374,7 @@ def test_accessor_pair_and_static_instance_clash_get_distinct_names() -> None:
 
 
 def test_shape_hash_ignores_identifier_and_literal_renames() -> None:
+    """The ``shapes_a.ts`` and ``shapes_b.ts`` functions share a shape hash."""
     a = _ts("shapes_a.ts").functions[0]
     b = _ts("shapes_b.ts").functions[0]
     assert a.name != b.name
@@ -399,6 +418,7 @@ def test_shape_hash_changes_when_one_statement_is_added() -> None:
 
 
 def test_malformed_file_yields_syntax_error_with_partial_output() -> None:
+    """``malformed.ts`` yields a ``SYNTAX`` error and still the ``good`` Function."""
     result = _ts("malformed.ts")
     assert not result.ok
     assert result.errors[0].kind is ParseErrorKind.SYNTAX
@@ -445,6 +465,7 @@ def test_real_syntax_error_beside_a_grammar_gap_is_still_reported() -> None:
 
 
 def test_unreadable_path_is_io_error(tmp_path: Path) -> None:
+    """Parsing a path that does not exist yields one ``IO`` error."""
     result = TYPESCRIPT_ADAPTER.parse_path(tmp_path / "missing.ts")
     assert [e.kind for e in result.errors] == [ParseErrorKind.IO]
 

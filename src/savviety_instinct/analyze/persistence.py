@@ -156,6 +156,10 @@ def run_pipeline_with_persistence(
     summary = PipelineSummary()
 
     def _iter() -> Iterator[tuple[Artifact, MetricValue]]:
+        """Open a stored run, score and persist each artifact, and yield its metric rows.
+
+        The run is closed when the generator finishes, fails or is abandoned.
+        """
         # Lazy import for the same monkeypatch reason as run_pipeline.
         from savviety_instinct.analyze import METRICS_REGISTRY
 

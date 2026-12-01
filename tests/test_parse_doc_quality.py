@@ -120,6 +120,7 @@ def _parse(language: str, source: str) -> ParseResult:
     return result
 
 
+#: Case id, function doc, class doc and the doc quality both must be given.
 CASES = [
     ("at-70", FN_AT_70, CLASS_AT_70, DocQualityKind.PARROT),
     ("under-70", FN_UNDER_70, CLASS_UNDER_70, DocQualityKind.REASONED),
@@ -164,6 +165,7 @@ def test_cited_case_really_is_full_overlap() -> None:
 # ---------- TypeScript doc comment placement ----------
 
 
+#: TypeScript source with comments placed in each position a doc comment might be.
 TS_PLACEMENTS = """
 /** Fetch network disk retry. */
 export function exported() {}

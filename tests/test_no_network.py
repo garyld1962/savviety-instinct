@@ -75,6 +75,7 @@ def test_reserved_command_opens_no_sockets():
 
 
 def test_zombie_opens_no_sockets(tmp_path: Path):
+    """``instinct zombie`` over a Python and a TypeScript file exits 0."""
     (tmp_path / "a.py").write_text("def f(x):\n    return x\n")
     (tmp_path / "b.ts").write_text("export function g(x: number) { return x; }\n")
     result = runner.invoke(app, ["zombie", str(tmp_path), "--format", "json"])

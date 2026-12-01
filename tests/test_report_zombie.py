@@ -34,6 +34,7 @@ from savviety_instinct.report.zombie import (
     index_from_sub_scores,
 )
 
+#: One metric row: the artifact and a metric value for it.
 Row = tuple[Artifact, MetricValue]
 
 
@@ -48,6 +49,7 @@ def _fn(
     ast_hash: str | None = None,
     enclosing_class: str | None = None,
 ) -> FunctionDefNode:
+    """Build a Function at `line` of `file_path`, with a hash of its own unless one is given."""
     qualname = f"{enclosing_class}.{name}" if enclosing_class else name
     return FunctionDefNode(
         name=name,
@@ -70,6 +72,7 @@ def _cls(
     file_path: str = "a.py",
     doc: DocQualityKind = DocQualityKind.REASONED,
 ) -> ClassDefNode:
+    """Build a Class at `line` with `methods` method names."""
     return ClassDefNode(
         name=name,
         source_range=SourceRange(file_path=file_path, line_start=line, line_end=line + 10),
@@ -86,6 +89,7 @@ def _result(
     *,
     language: Language = Language.PYTHON,
 ) -> ParseResult:
+    """Build an error-free parse result for `file_path`."""
     return ParseResult(
         file_path=file_path,
         language=language,
@@ -96,6 +100,7 @@ def _result(
 
 
 def _value(metric_id: str, value: float) -> MetricValue:
+    """Build a high-confidence metric value."""
     return MetricValue(
         metric_id=metric_id, value=value, metric_version="1", confidence=Confidence.HIGH
     )
@@ -108,6 +113,7 @@ def _fn_rows(
     npath: int = 1,
     language: Language = Language.PYTHON,
 ) -> list[Row]:
+    """Return the cognitive-complexity and NPath rows for `fn`."""
     artifact = Artifact(
         ast_hash=fn.ast_hash,
         language=language,
@@ -129,6 +135,7 @@ def _module_rows(
     bimodality: float = 0.0,
     language: Language = Language.PYTHON,
 ) -> list[Row]:
+    """Return the delegation-ratio and bimodality rows for the module `file_path`."""
     artifact = Artifact(
         ast_hash=f"mod-{file_path}",
         language=language,
@@ -144,6 +151,7 @@ def _module_rows(
 
 
 def _sub(report: zombie.ZombieReport, name: str) -> SubScore:
+    """Return the sub-score called `name` from `report`."""
     return next(s for s in report.sub_scores if s.name == name)
 
 
@@ -151,6 +159,7 @@ def _sub(report: zombie.ZombieReport, name: str) -> SubScore:
 
 
 def test_constants_match_the_prd_table() -> None:
+    """The weights, ceilings, thresholds and sub-score names hold their fixed values and order."""
     assert list(zombie.WEIGHTS) == list(zombie.SUB_SCORE_NAMES)
     assert list(zombie.WEIGHTS.values()) == [25, 25, 20, 15, 15]
     assert list(zombie.CEILINGS.values()) == [0.10, 0.10, 0.20, 1.00, 0.50]
@@ -169,6 +178,7 @@ def test_constants_match_the_prd_table() -> None:
 
 
 def test_weights_total_100() -> None:
+    """The five weights add up to 100."""
     assert sum(zombie.WEIGHTS.values()) == 100
 
 
@@ -186,10 +196,12 @@ def test_weights_total_100() -> None:
     ],
 )
 def test_band_boundaries(index: int, band: SeverityBand) -> None:
+    """Each band starts and ends at its fixed index."""
     assert band_for(index) is band
 
 
 def test_band_values() -> None:
+    """The bands are the four names, in order of severity."""
     assert [b.value for b in SeverityBand] == ["HEALTHY", "DRIFTING", "INFECTED", "CRITICAL"]
 
 
@@ -219,10 +231,12 @@ def test_band_values() -> None:
     ],
 )
 def test_index_arithmetic(counts: list[tuple[int, int]], expected: int) -> None:
+    """The index for the given tripped and eligible counts is the expected whole number."""
     assert index_from_sub_scores(counts) == expected
 
 
 def test_index_rounds_half_up_not_to_even() -> None:
+    """A weighted sum ending in .5 rounds up."""
     # 25 * (1/40 / 0.10) = 6.25; plus 15 * (1/8 / 0.5) = 3.75 → 10.0
     assert index_from_sub_scores([(1, 40), (0, 1), (0, 1), (0, 1), (1, 8)]) == 10
     # 25 * 0.1 = 2.5 must round to 3, where round() would give 2
@@ -233,12 +247,14 @@ def test_index_rounds_half_up_not_to_even() -> None:
 
 
 def test_report_has_exactly_five_sub_scores_in_order() -> None:
+    """A report lists the five sub-scores in the fixed order with their weights."""
     report = compute([_result("a.py", (_fn("f", 1),))], [])
     assert tuple(s.name for s in report.sub_scores) == zombie.SUB_SCORE_NAMES
     assert [s.weight for s in report.sub_scores] == [25, 25, 20, 15, 15]
 
 
 def test_swallowed_pulse_eligibility_and_trip() -> None:
+    """Functions of three or more statements are eligible, and one with a silent handler trips."""
     fns = (
         _fn("short_swallow", 1, statements=2, silent=1),  # not eligible
         _fn("eligible_swallow", 10, statements=3, silent=1),  # eligible, trips
@@ -253,6 +269,7 @@ def test_swallowed_pulse_eligibility_and_trip() -> None:
 
 
 def test_cognitive_black_holes_trip_on_either_threshold() -> None:
+    """A function trips above either threshold and not at it."""
     fns = tuple(_fn(f"f{i}", i * 10 + 1) for i in range(4))
     rows = [
         *_fn_rows(fns[0], cognitive=25, npath=200),  # at thresholds, no trip
@@ -267,6 +284,7 @@ def test_cognitive_black_holes_trip_on_either_threshold() -> None:
 
 
 def test_npath_beyond_float_range_trips_without_overflow() -> None:
+    """Metric values too large for a float still trip the sub-score."""
     # 10**400 is above the largest float, so float() of it raises OverflowError.
     fn = _fn("endless", 1)
     rows = _fn_rows(fn, cognitive=10**400, npath=10**400)
@@ -276,6 +294,7 @@ def test_npath_beyond_float_range_trips_without_overflow() -> None:
 
 
 def test_missing_metric_values_do_not_trip() -> None:
+    """A function and a file with no metric rows trip nothing."""
     report = compute([_result("a.py", (_fn("f", 1),))], [])
     assert _sub(report, "cognitive_black_holes").tripped == 0
     assert _sub(report, "ravioli_bimodal").tripped == 0
@@ -283,6 +302,7 @@ def test_missing_metric_values_do_not_trip() -> None:
 
 
 def test_undocumented_complexity_covers_functions_and_classes() -> None:
+    """A missing or parrot doc trips for eligible functions and classes alike."""
     fns = (
         _fn("simple_missing", 1, doc=DocQualityKind.MISSING),  # cognitive 14, not eligible
         _fn("complex_missing", 10, doc=DocQualityKind.MISSING),  # trips
@@ -313,6 +333,7 @@ def test_undocumented_complexity_covers_functions_and_classes() -> None:
 
 
 def test_ravioli_bimodal_is_per_file_with_functions() -> None:
+    """A file with a function is eligible and trips above either threshold."""
     results = [
         _result("empty.py"),  # no functions, not eligible
         _result("deleg.py", (_fn("f", 1, file_path="deleg.py"),)),
@@ -333,6 +354,7 @@ def test_ravioli_bimodal_is_per_file_with_functions() -> None:
 
 
 def test_sub_score_is_rounded_to_three_decimals() -> None:
+    """A one-in-three share is reported as 0.333."""
     fns = (_fn("f", 1, doc=DocQualityKind.MISSING), _fn("g", 50), _fn("h", 60))
     rows = [r for fn in fns for r in _fn_rows(fn, cognitive=15)]
     report = compute([_result("a.py", fns)], rows)
@@ -340,6 +362,7 @@ def test_sub_score_is_rounded_to_three_decimals() -> None:
 
 
 def test_nothing_eligible_scores_zero() -> None:
+    """A sub-score with nothing eligible is 0."""
     report = compute([_result("a.py", (_fn("f", 1, statements=1),))], [])
     for name in ("swallowed_pulse", "clone_sprawl", "undocumented_complexity"):
         sub = _sub(report, name)
@@ -347,6 +370,7 @@ def test_nothing_eligible_scores_zero() -> None:
 
 
 def test_ceiling_caps_each_sub_score_at_one() -> None:
+    """A share above the ceiling scores 1.0 and adds the full weight to the index."""
     fns = tuple(_fn(f"f{i}", i * 10 + 1, statements=3, silent=1) for i in range(3))
     report = compute([_result("a.py", fns)], [])
     sub = _sub(report, "swallowed_pulse")
@@ -358,6 +382,7 @@ def test_ceiling_caps_each_sub_score_at_one() -> None:
 
 
 def test_same_shape_five_statement_functions_form_one_group() -> None:
+    """Two functions of five or more statements with one hash both trip as clones."""
     fns = (
         _fn("alpha", 1, statements=5, ast_hash="same"),
         _fn("beta", 20, statements=7, ast_hash="same"),
@@ -371,6 +396,7 @@ def test_same_shape_five_statement_functions_form_one_group() -> None:
 
 
 def test_four_statement_pair_forms_no_group() -> None:
+    """Two same-hash functions of four statements are not eligible and form no group."""
     fns = (
         _fn("alpha", 1, statements=4, ast_hash="same"),
         _fn("beta", 20, statements=4, ast_hash="same"),
@@ -382,6 +408,7 @@ def test_four_statement_pair_forms_no_group() -> None:
 
 
 def test_small_twin_does_not_complete_a_group() -> None:
+    """A four-statement function does not make a clone of its five-statement twin."""
     fns = (
         _fn("alpha", 1, statements=5, ast_hash="same"),
         _fn("beta", 20, statements=4, ast_hash="same"),
@@ -391,6 +418,7 @@ def test_small_twin_does_not_complete_a_group() -> None:
 
 
 def test_clone_groups_never_cross_languages() -> None:
+    """A Python and a TypeScript function with one hash are not clones of each other."""
     py = _fn("alpha", 1, file_path="a.py", statements=6, ast_hash="same")
     ts = _fn("alpha", 1, file_path="a.ts", statements=6, ast_hash="same")
     report = compute(
@@ -408,6 +436,7 @@ def test_clone_groups_never_cross_languages() -> None:
 
 
 def test_no_two_hotspots_share_a_symbol() -> None:
+    """A symbol with four signals is one hotspot, ranked first."""
     fn = _fn(
         "everything",
         1,
@@ -427,6 +456,7 @@ def test_no_two_hotspots_share_a_symbol() -> None:
 
 
 def test_two_signal_symbol_outranks_one_signal_symbol_of_any_size() -> None:
+    """A small symbol with two signals ranks above a huge one with one signal."""
     huge = _fn("huge", 1, statements=500)
     small = _fn("small", 900, statements=3, silent=1, doc=DocQualityKind.MISSING)
     rows = [*_fn_rows(huge, cognitive=900, npath=10**9), *_fn_rows(small, cognitive=15)]
@@ -436,6 +466,7 @@ def test_two_signal_symbol_outranks_one_signal_symbol_of_any_size() -> None:
 
 
 def test_ties_break_on_cognitive_then_path_line_and_name() -> None:
+    """Hotspots with equal signal counts order by cognitive complexity, then path, then line."""
     a = _fn("a", 30, file_path="b.py", statements=3, silent=1)
     b = _fn("b", 10, file_path="b.py", statements=3, silent=1)
     c = _fn("c", 99, file_path="a.py", statements=3, silent=1)
@@ -454,12 +485,14 @@ def test_ties_break_on_cognitive_then_path_line_and_name() -> None:
 
 
 def test_hotspots_truncate_to_top() -> None:
+    """``top=2`` keeps the first two hotspots."""
     fns = tuple(_fn(f"f{i}", i * 10 + 1, statements=3, silent=1) for i in range(5))
     report = compute([_result("a.py", fns)], [], top=2)
     assert [h.qualname for h in report.hotspots] == ["f0", "f1"]
 
 
 def test_hotspot_fields() -> None:
+    """A hotspot carries its path, line, qualified name, language, kind, signals and a hint."""
     fn = _fn("m", 7, file_path="pkg/mod.ts", statements=3, silent=1, enclosing_class="C")
     report = compute([_result("pkg/mod.ts", (fn,), language=Language.TYPESCRIPT)], [])
     (hotspot,) = report.hotspots
@@ -492,6 +525,7 @@ def test_black_hole_hint_does_not_call_an_npath_only_function_beyond_review() ->
 
 
 def test_empty_input_gives_no_index_and_no_hotspots() -> None:
+    """With no input the index and band are ``None`` and all five sub-scores are 0."""
     report = compute([], [])
     assert report.zombie_index is None
     assert report.band is None
@@ -502,12 +536,14 @@ def test_empty_input_gives_no_index_and_no_hotspots() -> None:
 
 
 def test_classes_alone_give_no_index() -> None:
+    """A scan with classes and no functions has no index and no band."""
     report = compute([_result("a.py", (), (_cls("K", 1, 3, doc=DocQualityKind.MISSING),))], [])
     assert report.zombie_index is None
     assert report.band is None
 
 
 def test_report_totals_and_metadata() -> None:
+    """The report carries the scan root, its totals, the languages and the tool version."""
     broken = ParseResult(
         file_path="b.py",
         language=Language.PYTHON,
@@ -532,5 +568,6 @@ def test_report_totals_and_metadata() -> None:
 
 
 def test_explicit_languages_are_echoed_sorted() -> None:
+    """Languages passed to ``compute`` come back in sorted order."""
     report = compute([], [], languages=[Language.TYPESCRIPT, Language.PYTHON])
     assert report.languages == (Language.PYTHON, Language.TYPESCRIPT)

@@ -96,6 +96,7 @@ class SourceRange:
     file_path: str
     line_start: int
     line_end: int
+    #: 0-based column of the range's first character.
     col_start: int = 0
 
 

@@ -28,8 +28,10 @@ from savviety_instinct.parse.types import (
 )
 from savviety_instinct.report.zombie import ZombieReport, compute
 
+#: One metric row: the artifact and a metric value for it.
 Row = tuple[Artifact, MetricValue]
 
+#: The file paths every generated scan uses, with the language of each.
 _FILES = {
     "a.py": Language.PYTHON,
     "b.py": Language.PYTHON,
@@ -38,6 +40,7 @@ _FILES = {
 
 
 def _value(metric_id: str, value: float) -> MetricValue:
+    """Build a high-confidence metric value."""
     return MetricValue(
         metric_id=metric_id, value=value, metric_version="1", confidence=Confidence.HIGH
     )
@@ -45,6 +48,7 @@ def _value(metric_id: str, value: float) -> MetricValue:
 
 @st.composite
 def _function(draw: st.DrawFn, file_path: str, line: int) -> tuple[FunctionDefNode, list[Row]]:
+    """Draw a Function at `line` of `file_path` with its cognitive-complexity and NPath rows."""
     fn = FunctionDefNode(
         name=f"f{line}",
         qualified_name=f"f{line}",
@@ -73,6 +77,7 @@ def _function(draw: st.DrawFn, file_path: str, line: int) -> tuple[FunctionDefNo
 
 @st.composite
 def _scan(draw: st.DrawFn) -> tuple[list[ParseResult], list[Row]]:
+    """Draw parse results and metric rows for the files in :data:`_FILES`."""
     results: list[ParseResult] = []
     rows: list[Row] = []
     for file_path, language in _FILES.items():
@@ -115,6 +120,7 @@ def _scan(draw: st.DrawFn) -> tuple[list[ParseResult], list[Row]]:
 
 
 def _shuffled(report_inputs: tuple[list[ParseResult], list[Row]], seed: int) -> ZombieReport:
+    """Compute the report after shuffling every input sequence by `seed`."""
     results, rows = report_inputs
     rng = random.Random(seed)
     results = [
@@ -133,6 +139,7 @@ def _shuffled(report_inputs: tuple[list[ParseResult], list[Row]], seed: int) -> 
 @settings(max_examples=200, deadline=None)
 @given(_scan())
 def test_index_is_a_whole_number_from_0_to_100(scan: tuple[list[ParseResult], list[Row]]) -> None:
+    """The index is an ``int`` from 0 to 100, or ``None`` when no function was scored."""
     report = compute(*scan)
     if report.functions_scored == 0:
         assert report.zombie_index is None
@@ -146,4 +153,5 @@ def test_index_is_a_whole_number_from_0_to_100(scan: tuple[list[ParseResult], li
 def test_shuffled_inputs_give_an_equal_report(
     scan: tuple[list[ParseResult], list[Row]], seed: int
 ) -> None:
+    """Shuffling the inputs leaves the report equal."""
     assert _shuffled(scan, seed) == compute(*scan)

@@ -1248,6 +1248,7 @@ class TypeScriptAdapter:
     """Every result reports TypeScript, including those parsed with the TSX grammar."""
 
     def __init__(self, name: str, extensions: tuple[str, ...], grammar: object) -> None:
+        """Store the grammar `name` and `extensions` and build the parser for `grammar`."""
         self.name = name
         self.extensions = extensions
         self._parser = Parser(TSLanguage(grammar))

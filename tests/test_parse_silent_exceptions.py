@@ -44,6 +44,7 @@ def _ts(handler_body: str) -> str:
     )
 
 
+#: Language and source for handlers that swallow the exception.
 SILENT_CASES = [
     pytest.param("python", _py("        ..."), id="python-empty"),
     pytest.param("python", _py("        pass"), id="python-pass"),
@@ -82,6 +83,7 @@ def test_silent_handler_counts_one(language: str, source: str) -> None:
     assert _function(_parse(language, source), "f").silent_exception_count == 1
 
 
+#: Language and source for handlers that do not swallow the exception.
 LOUD_CASES = [
     pytest.param("python", _py("        raise"), id="python-reraise"),
     pytest.param("python", _py("        raise RuntimeError() from exc"), id="python-raise-new"),
@@ -136,6 +138,7 @@ def test_each_silent_handler_adds_one(language: str, source: str) -> None:
     assert _function(_parse(language, source), "f").silent_exception_count == 2
 
 
+#: Python function with a silent handler in a nested function and in a local class's method.
 NESTED_PY = """
 def outer(fn):
     def wrapper():
@@ -152,6 +155,7 @@ def outer(fn):
     return wrapper
 """
 
+#: TypeScript function with a silent ``catch`` in a nested function and in a nested arrow function.
 NESTED_TS = """
 function outer() {
   function inner() {
@@ -198,6 +202,7 @@ def test_function_without_handler_counts_zero(language: str, source: str) -> Non
     assert _function(_parse(language, source), "f").silent_exception_count == 0
 
 
+#: TypeScript function with two anonymous callbacks: one ``catch`` is empty, one logs.
 CALLBACK_TS = """
 function outer(items: number[]) {
   items.forEach((item) => {

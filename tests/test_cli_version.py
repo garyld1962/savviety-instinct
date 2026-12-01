@@ -26,6 +26,7 @@ def test_version_lists_every_registered_metric() -> None:
 
 
 def test_version_option_matches_version_subcommand() -> None:
+    """``--version`` exits 0 and prints what the ``version`` subcommand prints."""
     option = runner.invoke(app, ["--version"], catch_exceptions=False)
     subcommand = runner.invoke(app, ["version"], catch_exceptions=False)
     assert option.exit_code == 0

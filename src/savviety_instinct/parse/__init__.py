@@ -22,6 +22,7 @@ from savviety_instinct.parse.types import (
 )
 from savviety_instinct.parse.typescript import TSX_ADAPTER, TYPESCRIPT_ADAPTER
 
+#: The names the parse package exports.
 __all__ = [
     "HASH_ALGORITHM",
     "PYTHON_ADAPTER",

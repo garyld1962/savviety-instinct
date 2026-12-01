@@ -65,8 +65,11 @@ class DocQualityKind(StrEnum):
     so both languages share one rule. Serves PZA-FR-7.
     """
 
+    #: The symbol has no doc comment.
     MISSING = "missing"
+    #: The doc comment only restates the symbol's name and parameters.
     PARROT = "parrot"
+    #: The doc comment says more than the name and parameters do.
     REASONED = "reasoned"
 
 

@@ -15,8 +15,10 @@ from typer.testing import CliRunner
 
 from savviety_instinct.cli.app import app
 
+#: The Typer test runner every test invokes the app through.
 runner = CliRunner()
 
+#: Python source of one function with a ``pass``-only ``except`` inside a loop.
 PY_SOURCE = """
 def swallow(items):
     total = 0
@@ -28,6 +30,7 @@ def swallow(items):
     return total
 """
 
+#: TypeScript source of one function with a single ``if``.
 TS_SOURCE = """
 export function pick(a: number, b: number): number {
   if (a > b) {
@@ -37,6 +40,7 @@ export function pick(a: number, b: number): number {
 }
 """
 
+#: The top-level keys of the JSON report, in the order they must appear.
 KEYS = [
     "tool_version",
     "scan_root",
@@ -53,6 +57,7 @@ KEYS = [
 
 
 def _tree(root: Path) -> Path:
+    """Write ``pkg/a.py`` and ``pkg/sub/b.ts`` under `root` and return `root`."""
     (root / "pkg" / "sub").mkdir(parents=True)
     (root / "pkg" / "a.py").write_text(PY_SOURCE)
     (root / "pkg" / "sub" / "b.ts").write_text(TS_SOURCE)
@@ -60,12 +65,14 @@ def _tree(root: Path) -> Path:
 
 
 def _json(*args: str) -> dict:
+    """Run ``instinct zombie`` with `args` and ``--format json``; return the parsed report."""
     result = runner.invoke(app, ["zombie", *args, "--format", "json"])
     assert result.exit_code == 0, result.output
     return json.loads(result.stdout)
 
 
 def _snapshot(root: Path) -> dict[str, tuple[int, str]]:
+    """Return the size and SHA-256 of every file under `root`, keyed by relative path."""
     return {
         p.relative_to(root).as_posix(): (
             p.stat().st_size,
@@ -77,6 +84,7 @@ def _snapshot(root: Path) -> dict[str, tuple[int, str]]:
 
 
 def test_json_key_set_and_order(tmp_path: Path) -> None:
+    """The JSON report has exactly :data:`KEYS` in order, five sub-scores and the scan root."""
     data = _json(str(_tree(tmp_path)))
     assert list(data) == KEYS
     assert data["heuristic"] is True
@@ -85,6 +93,7 @@ def test_json_key_set_and_order(tmp_path: Path) -> None:
 
 
 def test_paths_are_relative_with_forward_slashes(tmp_path: Path) -> None:
+    """Hotspot paths are relative to the scan root and use forward slashes."""
     data = _json(str(_tree(tmp_path)))
     paths = {h["file_path"] for h in data["hotspots"]}
     assert paths
@@ -93,12 +102,14 @@ def test_paths_are_relative_with_forward_slashes(tmp_path: Path) -> None:
 
 
 def test_top_limits_hotspots(tmp_path: Path) -> None:
+    """``--top 0`` empties the hotspot list that the default leaves non-empty."""
     root = _tree(tmp_path)
     assert len(_json(str(root))["hotspots"]) >= 1
     assert _json(str(root), "--top", "0")["hotspots"] == []
 
 
 def test_lang_filters(tmp_path: Path) -> None:
+    """``--lang`` limits the scan to that language; no ``--lang`` scans both files."""
     root = _tree(tmp_path)
     py = _json(str(root), "--lang", "python")
     ts = _json(str(root), "--lang", "typescript")
@@ -108,16 +119,19 @@ def test_lang_filters(tmp_path: Path) -> None:
 
 
 def test_unknown_lang_is_usage_error(tmp_path: Path) -> None:
+    """An unknown ``--lang`` value exits 2."""
     result = runner.invoke(app, ["zombie", str(_tree(tmp_path)), "--lang", "ruby"])
     assert result.exit_code == 2
 
 
 def test_unknown_format_is_usage_error(tmp_path: Path) -> None:
+    """An unknown ``--format`` value exits 2."""
     result = runner.invoke(app, ["zombie", str(_tree(tmp_path)), "--format", "xml"])
     assert result.exit_code == 2
 
 
 def test_skip_list_and_declaration_files_are_not_scanned(tmp_path: Path) -> None:
+    """Files in skip-list directories and ``.d.ts`` files are not counted as scanned."""
     root = _tree(tmp_path)
     for skipped in ("node_modules", ".next", "dist", "build", ".venv"):
         (root / skipped).mkdir()
@@ -168,6 +182,7 @@ def test_unreadable_file_is_skipped_and_noted(tmp_path: Path, monkeypatch: Monke
     read_bytes = Path.read_bytes
 
     def deny_locked(self: Path) -> bytes:
+        """Raise ``PermissionError`` for the locked file and read every other file."""
         if self == locked:
             raise PermissionError(13, "Permission denied", str(self))
         return read_bytes(self)
@@ -182,6 +197,7 @@ def test_unreadable_file_is_skipped_and_noted(tmp_path: Path, monkeypatch: Monke
 
 
 def test_output_is_byte_identical_and_has_no_absolute_path(tmp_path: Path) -> None:
+    """Two runs print the same JSON, and only ``scan_root`` holds the absolute path."""
     root = _tree(tmp_path)
     args = ["zombie", str(root), "--format", "json"]
     first = runner.invoke(app, args).stdout
@@ -193,6 +209,7 @@ def test_output_is_byte_identical_and_has_no_absolute_path(tmp_path: Path) -> No
 
 
 def test_empty_folder_has_no_index(tmp_path: Path) -> None:
+    """An empty folder gives no index, exits 0, and exits 1 under ``--fail-above``."""
     data = _json(str(tmp_path))
     assert data["zombie_index"] is None and data["band"] is None and data["hotspots"] == []
     assert runner.invoke(app, ["zombie", str(tmp_path)]).exit_code == 0
@@ -200,6 +217,7 @@ def test_empty_folder_has_no_index(tmp_path: Path) -> None:
 
 
 def test_fail_above_threshold(tmp_path: Path) -> None:
+    """``--fail-above`` exits 0 at the index and 1 one below it."""
     root = _tree(tmp_path)
     index = _json(str(root))["zombie_index"]
     assert index is not None and index > 0
@@ -208,10 +226,12 @@ def test_fail_above_threshold(tmp_path: Path) -> None:
 
 
 def test_missing_path_exits_2(tmp_path: Path) -> None:
+    """A path that does not exist exits 2."""
     assert runner.invoke(app, ["zombie", str(tmp_path / "nope")]).exit_code == 2
 
 
 def test_scan_writes_nothing(tmp_path: Path) -> None:
+    """The scanned tree has the same files and contents after a rich and a JSON run."""
     root = _tree(tmp_path)
     before = _snapshot(root)
     runner.invoke(app, ["zombie", str(root)])
@@ -220,6 +240,7 @@ def test_scan_writes_nothing(tmp_path: Path) -> None:
 
 
 def test_syntax_error_is_counted_and_still_scored(tmp_path: Path) -> None:
+    """A file with a syntax error is counted and the scan still has an index."""
     root = _tree(tmp_path)
     (root / "pkg" / "broken.py").write_text("def broken(:\n    pass\n")
     data = _json(str(root))
@@ -229,6 +250,7 @@ def test_syntax_error_is_counted_and_still_scored(tmp_path: Path) -> None:
 
 
 def test_rich_output_labels_heuristic(tmp_path: Path) -> None:
+    """The rich output names the Zombie Index and carries the heuristic label."""
     result = runner.invoke(app, ["zombie", str(_tree(tmp_path))])
     assert result.exit_code == 0
     assert "Zombie Index" in result.stdout and "Heuristic" in result.stdout
@@ -273,9 +295,11 @@ def test_rich_output_shows_sub_scores_counts_and_hotspot_row(tmp_path: Path) -> 
 
 
 def test_rich_empty_says_nothing_found(tmp_path: Path) -> None:
+    """The rich output for an empty folder says no functions were found."""
     assert "No functions found" in runner.invoke(app, ["zombie", str(tmp_path)]).stdout
 
 
+#: TypeScript class with a getter and a setter of one name, each with an empty ``catch``.
 ACCESSOR_SOURCE = """
 export class Box {
   get value(): number {
@@ -487,6 +511,7 @@ def test_deeply_nested_file_is_measured_and_fails_the_gate(tmp_path: Path) -> No
     assert runner.invoke(app, ["zombie", str(tmp_path), "--fail-above", "1"]).exit_code == 1
 
 
+#: TypeScript source of eight ``if`` statements in a row.
 _EIGHT_IFS = " ".join(["if (x) { w(); }"] * 8)
 
 
