@@ -126,5 +126,39 @@
         "confidence": "medium"
       }
     ]
+  },
+  {
+    "run": "polyglot-zombie-alignment--20261201T211847Z",
+    "run_folder": "docs/runs/polyglot-zombie-alignment--20261201T211847Z/",
+    "plan_slug": "polyglot-zombie-alignment",
+    "verdict": "none",
+    "gate_state": "Approval required",
+    "trigger": "terminal-state-not-success",
+    "recommendations": [
+      {
+        "id": "R-001",
+        "target": "execute-plan-skill",
+        "type": "add-gate",
+        "summary": "Before launch on a new run after a frozen one, run every task's acceptance commands at HEAD and report a failing one, so a stale check is found in preflight",
+        "actionable": true,
+        "confidence": "high"
+      },
+      {
+        "id": "R-002",
+        "target": "execute-plan-skill",
+        "type": "tighten-gate",
+        "summary": "After a review fix is committed, run the acceptance checks of every task whose write scope or checked paths the fix touches",
+        "actionable": true,
+        "confidence": "medium"
+      },
+      {
+        "id": "R-003",
+        "target": "plan-template",
+        "type": "add-rubric-rule",
+        "summary": "An acceptance check must not assert an exact count of files in a folder that later work may add to; name the files or assert a minimum",
+        "actionable": true,
+        "confidence": "high"
+      }
+    ]
   }
 ]
