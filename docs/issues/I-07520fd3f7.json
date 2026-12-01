@@ -1,0 +1,23 @@
+{
+  "id": "I-07520fd3f7",
+  "fingerprint": {
+    "file": "src/savviety_instinct/parse/typescript.py",
+    "rule": "silent-wrong-answer",
+    "source": "adversarial-review",
+    "target": "_collect_classes"
+  },
+  "level": "medium",
+  "level_set_by": "run",
+  "state": "Open",
+  "summary": "Methods are grouped by bare class name, so two classes with the same name in one file (different namespaces or blocks) each get both classes' methods, which makes them falsely eligible for the undocumented-complexity sub-score.",
+  "consequence": "When one TypeScript file declares two classes with the same name in different namespaces or blocks, each class is credited with both classes' methods, so users see false undocumented-class hotspots and an inflated Zombie Index.",
+  "evidence": "src/savviety_instinct/parse/typescript.py:1148: Raised by all three reviewers; reproduced with uv run: `namespace A { export class C { a() { return 1; } } } namespace B { export class C { b() { return 2; } } }` yields two ClassDefNodes, each with method_qualified_names ('C.a', 'C.b'). Each now meets UNDOCUMENTED_MIN_METHODS=2, so both become undocumented class hotspots and inflate the index (reviewers trace it to 15 instead of 0). `methods.setdefault(fn.enclosing_class, ...)` / `methods.get(name, ())` key on the bare name.",
+  "fix": "Attach methods to the class node that encloses them (by byte range or node identity during the walk), not by bare class name; add a test with two same-named classes in one file.",
+  "first_seen": "polyglot-zombie-alignment--20261201T214154Z",
+  "sightings": [
+    "polyglot-zombie-alignment--20261201T214154Z"
+  ],
+  "fixed_by": null,
+  "duplicate_of": null,
+  "notes": []
+}

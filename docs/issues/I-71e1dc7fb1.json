@@ -1,0 +1,23 @@
+{
+  "id": "I-71e1dc7fb1",
+  "fingerprint": {
+    "file": "src/savviety_instinct/parse/typescript.py",
+    "rule": "untested-input-assumption",
+    "source": "adversarial-review",
+    "target": "_function_target"
+  },
+  "level": "medium",
+  "level_set_by": "run",
+  "state": "Open",
+  "summary": "A function value assigned to an object-literal property (`run: () => {...}` or `run: function () {...}`) is not a named Function, while the method shorthand `run() {...}` is; at module level its body, including any swallowed exception, drops out of the scan.",
+  "consequence": "Users scanning TypeScript that defines module-level object literals with arrow or function-expression property values (`run: () => {...}`) get no Function for those bodies, so swallowed exceptions and complexity there go uncounted and the index reads lower than it should.",
+  "evidence": "src/savviety_instinct/parse/typescript.py:988: Reproduced: `export const handlers = { run: () => { try { work(); } catch {} } }; function clean() { return 1; }` yields only Function `clean` with silent_exception_count 0, so the index is 0 and `--fail-above 0` passes. In the same file `{ a() {...}, b: function () {...}, c: () => 3 }` yields only `a`. _function_target handles variable_declarator and public_field_definition but not `pair`.",
+  "fix": "Treat a `pair` whose (unwrapped) value is an arrow function or function expression as a named Function, named by its key; add a test that the shorthand and property spellings score the same.",
+  "first_seen": "polyglot-zombie-alignment--20261201T214154Z",
+  "sightings": [
+    "polyglot-zombie-alignment--20261201T214154Z"
+  ],
+  "fixed_by": null,
+  "duplicate_of": null,
+  "notes": []
+}

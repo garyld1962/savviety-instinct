@@ -1,0 +1,23 @@
+{
+  "id": "I-21568d0558",
+  "fingerprint": {
+    "file": "src/savviety_instinct/parse/typescript.py",
+    "rule": "abstraction",
+    "source": "professional-review",
+    "target": "_mask"
+  },
+  "level": "low",
+  "level_set_by": "run",
+  "state": "Dismissed",
+  "summary": "Source masking for grammar gaps rewrites the bytes and spans by hand inside the adapter, so the parse tree no longer matches the original text and each gap needs its own detection code.",
+  "consequence": "Nothing goes wrong for users. At most, maintainers who add a new grammar gap edit typescript.py instead of a separate registry.",
+  "evidence": "src/savviety_instinct/parse/typescript.py:919: typescript.py:919 _mask and :933 _parse_tolerating_grammar_gaps retry parsing on altered source; _grammar_gap_spans and _type_argument_start encode specific constructs.",
+  "fix": "Isolate the gap-tolerance as its own module with a registry of gap detectors, so adding a gap does not touch the adapter.",
+  "first_seen": "polyglot-zombie-alignment--20261201T214154Z",
+  "sightings": [
+    "polyglot-zombie-alignment--20261201T214154Z"
+  ],
+  "fixed_by": null,
+  "duplicate_of": null,
+  "notes": []
+}

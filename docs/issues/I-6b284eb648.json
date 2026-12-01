@@ -1,0 +1,23 @@
+{
+  "id": "I-6b284eb648",
+  "fingerprint": {
+    "file": "src/savviety_instinct/analyze/metrics/max_nesting_depth.py",
+    "rule": "unplanned-change",
+    "source": "plan-alignment",
+    "target": "_max_depth"
+  },
+  "level": "medium",
+  "level_set_by": "run",
+  "state": "Open",
+  "summary": "The max-nesting walk was rewritten from recursion to an explicit stack, which is a metric code change.",
+  "consequence": "The max-nesting walk changed even though the plan forbids metric code changes, so the plan misstates this release's metric changes; the values are the same.",
+  "evidence": "src/savviety_instinct/analyze/metrics/max_nesting_depth.py: The diff removes the `current` parameter and the recursion and adds a `(node, parent_depth)` stack. No task covers it.",
+  "fix": "Revert, or add a planned task and decision.",
+  "first_seen": "polyglot-zombie-alignment--20261201T214154Z",
+  "sightings": [
+    "polyglot-zombie-alignment--20261201T214154Z"
+  ],
+  "fixed_by": null,
+  "duplicate_of": null,
+  "notes": []
+}

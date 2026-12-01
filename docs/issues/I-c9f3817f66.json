@@ -1,0 +1,23 @@
+{
+  "id": "I-c9f3817f66",
+  "fingerprint": {
+    "file": "src/savviety_instinct/cli/zombie.py",
+    "rule": "abstraction",
+    "source": "professional-review",
+    "target": "discover"
+  },
+  "level": "medium",
+  "level_set_by": "run",
+  "state": "Open",
+  "summary": "A second discovery walk with its own extension-to-language map duplicates analyze.pipeline discovery and parse/_read.py read_and_parse instead of reusing them.",
+  "consequence": "Maintainers keep two discovery walks and two read-and-parse paths, so a change to extension mapping or skip rules must be made in both places.",
+  "evidence": "src/savviety_instinct/cli/zombie.py:80: cli/zombie.py:80-104 uses os.walk, _LANGUAGE_OF_EXTENSION and SKIP_DIRS; scan at :107-145 does path.read_bytes then get_adapter(...).parse_source, while parse/_read.py read_and_parse exists in this diff.",
+  "fix": null,
+  "first_seen": "polyglot-zombie-alignment--20261201T214154Z",
+  "sightings": [
+    "polyglot-zombie-alignment--20261201T214154Z"
+  ],
+  "fixed_by": null,
+  "duplicate_of": null,
+  "notes": []
+}

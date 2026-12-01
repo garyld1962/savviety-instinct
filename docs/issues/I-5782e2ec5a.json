@@ -1,0 +1,23 @@
+{
+  "id": "I-5782e2ec5a",
+  "fingerprint": {
+    "file": "src/savviety_instinct/analyze/metrics/npath.py",
+    "rule": "scope-discipline",
+    "source": "professional-review",
+    "target": "_npath_of_function"
+  },
+  "level": "low",
+  "level_set_by": "run",
+  "state": "Dismissed",
+  "summary": "A documentation-standard change rewrites many metric modules with 96 changed lines in npath.py, which makes it hard to tell logic changes from docstring edits.",
+  "consequence": "Nothing goes wrong. The npath.py diff is a deliberate behaviour change, not docstring churn.",
+  "evidence": "src/savviety_instinct/analyze/metrics/npath.py:1: git diff --stat shows npath.py +96/-, cognitive.py 35, max_nesting_depth.py 40; whether any of these is behaviour change was not inspected.",
+  "fix": null,
+  "first_seen": "polyglot-zombie-alignment--20261201T214154Z",
+  "sightings": [
+    "polyglot-zombie-alignment--20261201T214154Z"
+  ],
+  "fixed_by": null,
+  "duplicate_of": null,
+  "notes": []
+}

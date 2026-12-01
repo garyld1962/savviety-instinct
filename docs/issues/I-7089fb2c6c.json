@@ -1,0 +1,23 @@
+{
+  "id": "I-7089fb2c6c",
+  "fingerprint": {
+    "file": "src/savviety_instinct/analyze/metrics/cyclomatic.py",
+    "rule": "unplanned-change",
+    "source": "plan-alignment",
+    "target": "_count_decisions"
+  },
+  "level": "medium",
+  "level_set_by": "run",
+  "state": "Open",
+  "summary": "The cyclomatic decision count was rewritten from recursion to an explicit stack, which is a metric code change.",
+  "consequence": "The cyclomatic walk changed even though the plan forbids metric code changes, so the plan misstates this release's metric changes; the values are the same.",
+  "evidence": "src/savviety_instinct/analyze/metrics/cyclomatic.py: The diff replaces `for node in nodes: ... count += _count_decisions(node.children)` with a `stack` loop. This breaks the closed decision 'no metric code changes' and Task 4's docstring-only rule.",
+  "fix": "Revert, or add a planned task and decision for non-recursive metric walks.",
+  "first_seen": "polyglot-zombie-alignment--20261201T214154Z",
+  "sightings": [
+    "polyglot-zombie-alignment--20261201T214154Z"
+  ],
+  "fixed_by": null,
+  "duplicate_of": null,
+  "notes": []
+}

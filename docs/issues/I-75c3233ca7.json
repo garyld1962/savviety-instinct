@@ -1,0 +1,23 @@
+{
+  "id": "I-75c3233ca7",
+  "fingerprint": {
+    "file": "src/savviety_instinct/cli/zombie.py",
+    "rule": "testability",
+    "source": "professional-review",
+    "target": "scan"
+  },
+  "level": "low",
+  "level_set_by": "run",
+  "state": "Open",
+  "summary": "scan does I/O, parsing and metric dispatch in one loop and only the CLI-level tests reach it, so the metric-selection logic cannot be tested without a file tree.",
+  "consequence": "Maintainers need a small file tree to test scan's five-line metric-selection loop. Users see no wrong behaviour.",
+  "evidence": "src/savviety_instinct/cli/zombie.py:107: scan builds (artifact, metric.compute) tuples inline at cli/zombie.py:131-140; tests/test_cli_zombie.py builds trees via _tree for each case.",
+  "fix": null,
+  "first_seen": "polyglot-zombie-alignment--20261201T214154Z",
+  "sightings": [
+    "polyglot-zombie-alignment--20261201T214154Z"
+  ],
+  "fixed_by": null,
+  "duplicate_of": null,
+  "notes": []
+}

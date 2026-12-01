@@ -1,0 +1,23 @@
+{
+  "id": "I-bf676681fd",
+  "fingerprint": {
+    "file": "src/savviety_instinct/analyze/metrics/_resolve.py",
+    "rule": "unplanned-change",
+    "source": "plan-alignment",
+    "target": "resolve_function_node"
+  },
+  "level": "medium",
+  "level_set_by": "run",
+  "state": "Open",
+  "summary": "Function lookup now also matches name and enclosing class, and SourceRange gained a col_start field. No task asks for either.",
+  "consequence": "Function identity was changed without a planned task or decision, so maintainers cannot trace from the plan why metric lookup and SourceRange changed; the change itself stops two functions on the same line from sharing metrics.",
+  "evidence": "src/savviety_instinct/analyze/metrics/_resolve.py: The diff adds `fn.name == artifact.name and fn.enclosing_class == artifact.enclosing_scope`. core/types.py adds `SourceRange.col_start: int = 0`. Neither _resolve.py nor core/types.py is in any task's write scope, and the plan says no metric code changes.",
+  "fix": "Revert, or add a task and decision for same-line function identity.",
+  "first_seen": "polyglot-zombie-alignment--20261201T214154Z",
+  "sightings": [
+    "polyglot-zombie-alignment--20261201T214154Z"
+  ],
+  "fixed_by": null,
+  "duplicate_of": null,
+  "notes": []
+}

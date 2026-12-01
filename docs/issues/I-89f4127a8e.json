@@ -1,0 +1,23 @@
+{
+  "id": "I-89f4127a8e",
+  "fingerprint": {
+    "file": "src/savviety_instinct/analyze/metrics/cognitive.py",
+    "rule": "unplanned-change",
+    "source": "plan-alignment",
+    "target": "_compute"
+  },
+  "level": "medium",
+  "level_set_by": "run",
+  "state": "Open",
+  "summary": "The cognitive metric walk was rewritten from recursion to an explicit stack. The plan allows no metric code change.",
+  "consequence": "The plan says metric code is not changed, but the cognitive walk was changed anyway, so maintainers reading the plan get a wrong picture of what changed in the metrics this release; the outputs are the same.",
+  "evidence": "src/savviety_instinct/analyze/metrics/cognitive.py: Closed decision: 'no metric code changes and no metric version is bumped'. Task 4 says 'Change docstrings only; no behaviour changes'. The diff drops the `nesting` parameter and the recursive call, and cites PZA-FR-10 for RecursionError on deep nesting. The cognitive.py edit allowed in Task 1 is only the mypy union-attr fix.",
+  "fix": "Revert, or record the change as a decision and add a task for it.",
+  "first_seen": "polyglot-zombie-alignment--20261201T214154Z",
+  "sightings": [
+    "polyglot-zombie-alignment--20261201T214154Z"
+  ],
+  "fixed_by": null,
+  "duplicate_of": null,
+  "notes": []
+}

@@ -1,0 +1,23 @@
+{
+  "id": "I-59a59e6afc",
+  "fingerprint": {
+    "file": "tests/test_cli_zombie.py",
+    "rule": "survives-mutation",
+    "source": "concept/tests",
+    "target": "test_syntax_error_is_counted_and_still_scored"
+  },
+  "level": "medium",
+  "level_set_by": "run",
+  "state": "Open",
+  "summary": "The test is named for proving that a file with syntax errors is 'still scored', but none of its assertions depends on that file's Functions being scored. (Raised from minor to major by the breakpoint profile's tests bump.)",
+  "consequence": "If a later change drops the Functions of a file with syntax errors, this test still passes, so users with partly broken files would get a Zombie Index that quietly leaves those Functions out.",
+  "evidence": "tests/test_cli_zombie.py:222: The test asserts files_with_errors == 1, files_scanned == 3 and zombie_index is not None. zombie_index is not None already because pkg/a.py and pkg/sub/b.ts are scored. A probe shows broken.py (`def broken(:`) still yields 1 FunctionDefNode, so the correct functions_scored is 3. A mutation in cli/zombie.scan that keeps the errored ParseResult but drops its functions or metric rows (for example `if result.errors: continue` placed after `results.append`) would leave all three assertions passing.",
+  "fix": "Assert data[\"functions_scored\"] == 3, or check that a Function from broken.py contributes to a sub-score's eligible count, so dropping an errored file's Functions fails the test.",
+  "first_seen": "polyglot-zombie-alignment--20261201T214154Z",
+  "sightings": [
+    "polyglot-zombie-alignment--20261201T214154Z"
+  ],
+  "fixed_by": null,
+  "duplicate_of": null,
+  "notes": []
+}

@@ -1,0 +1,23 @@
+{
+  "id": "I-75bd913817",
+  "fingerprint": {
+    "file": "tests/fixtures/typescript/names.ts",
+    "rule": "missing-doc-comment",
+    "source": "documentation-pass",
+    "target": "Account"
+  },
+  "level": "medium",
+  "level_set_by": "run",
+  "state": "Open",
+  "summary": "New fixture has no TSDoc: no module comment, and class Account and its private field total carry none.",
+  "consequence": "A maintainer reading names.ts has no comment saying why the fixture exists or which test cases (accessor pair, static and instance clash, this-call resolution) each member pins, unlike the sibling fixtures; the analyzer's behaviour is unaffected.",
+  "evidence": "tests/fixtures/typescript/names.ts:1: names.ts is a new file in this run and contains zero `/**` blocks, while every sibling fixture (flow.ts, forms.ts, types.d.ts) opens with a module comment citing PZA-FR-4/5/6 and documents each declaration. The TypeScript standard requires a module comment with @remarks naming Requirements, a class comment, and a field comment.",
+  "fix": "Add a module-level TSDoc block with @remarks and `Serves PZA-FR-4, PZA-FR-5 and PZA-FR-6`, a TSDoc block above class Account, and a one-line TSDoc block above `private total`.",
+  "first_seen": "polyglot-zombie-alignment--20261201T214154Z",
+  "sightings": [
+    "polyglot-zombie-alignment--20261201T214154Z"
+  ],
+  "fixed_by": null,
+  "duplicate_of": null,
+  "notes": []
+}

@@ -1,0 +1,23 @@
+{
+  "id": "I-5fd9686e72",
+  "fingerprint": {
+    "file": "CLAUDE.md",
+    "rule": "unplanned-change",
+    "source": "plan-alignment",
+    "target": "CLAUDE.md fix_cycle_limit per_run"
+  },
+  "level": "low",
+  "level_set_by": "run",
+  "state": "Open",
+  "summary": "fix_cycle_limit.per_run was raised from 20 to 40; no task asks for it.",
+  "consequence": "The run's fix budget is set higher than the plan records, so a reader of the plan cannot see why the pipeline allowed 40 fix cycles; no user of instinct is affected.",
+  "evidence": "CLAUDE.md: git diff shows `-  per_run: 20` / `+  per_run: 40`. Task 1 lists the CLAUDE.md edits (probe, three citations, keep default_branch) and none touches fix_cycle_limit.",
+  "fix": "Revert per_run to 20, or add the change to a task or closed decision.",
+  "first_seen": "polyglot-zombie-alignment--20261201T214154Z",
+  "sightings": [
+    "polyglot-zombie-alignment--20261201T214154Z"
+  ],
+  "fixed_by": null,
+  "duplicate_of": null,
+  "notes": []
+}
