@@ -49,6 +49,7 @@ Audit baseline at `78edbdd` on `master`: 472 tests pass; `ruff check` and `ruff 
 - History: `docs/01-locked-decisions.md` through `docs/05-metric-catalog.md` and `src/savviety_instinct/storage/migrations/` are not edited.
 - Worktree base: a worker whose worktree does not contain the run's Base-SHA first runs `git reset --hard execute-plan/polyglot-zombie-alignment-20261129T165011Z` in that worktree, before searching for task trailers or changing any file.
 - Delivery: branch from `master` and open one pull request per milestone, in the order Milestone 1, 2, 3.
+- Later decision records: `docs/decisions/ADR-011-nested-function-handlers.md`, added by review fix `cc59953`, stays, and Task 2's count check covers only ADR-001 to ADR-010 (Gary Davidson, 2026-12-01).
 
 ## Expected Findings
 
@@ -106,7 +107,7 @@ Serves PZA-FR-1. Create one ADR per locked decision D1 to D10 in `docs/01-locked
 
 **Acceptance:**
 - `test -f docs/decisions/INDEX.md` exits 0
-- `ls docs/decisions/ADR-0*.md | wc -l` prints `10`
+- `ls docs/decisions/ADR-00*.md docs/decisions/ADR-010-*.md | wc -l` prints `10`
 - `for n in 001 002 003 004 005 006 007 008 009 010; do rg -q "ADR-$n" docs/decisions/INDEX.md || exit 1; done` exits 0
 - `git diff --quiet master -- docs/01-locked-decisions.md docs/02-prd.md docs/03-executive-summary.md docs/04-architecture-spec.md docs/05-metric-catalog.md` exits 0
 
