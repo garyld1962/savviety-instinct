@@ -23,6 +23,18 @@ The check fails on requests: 8 of its 10 hotspots are among its 10 largest Funct
 
 PZA-FR-14 requires an overlap of 5 or less on all three repositories, and requests scores 8. The PRD's success signal names the same check, so that signal is not met either. This release does not close the gap, because the plan allows no code remedy for a failing size check.
 
-The remedy the PRD names, revisiting weights and ceilings, cannot change the result. Weights and ceilings set the index value. Hotspot order comes from the ranking rule: signals tripped, then cognitive complexity.
+The remedy the PRD names, revisiting weights and ceilings, cannot change the result. Weights and ceilings set the index value. Hotspot order comes from the ranking rule: signals tripped, then cognitive complexity per statement (see Follow-up below).
 
 The owner accepted the miss for this release on 2026-11-30. PZA-FR-14 stays unmet. Reopening the hotspot ranking rule, then rerunning this check against the same pinned commits, is left for a follow-up.
+
+## Follow-up: density tie-break (2026-12-02)
+
+The ranking rule was reopened. Within one signal count, hotspots now rank by cognitive complexity per statement, not by raw cognitive complexity, so short tangled Functions rank above long ones. Weights, ceilings, thresholds and the check are unchanged. Measured on the same pinned commits with `scripts/size_check.py`:
+
+```text
+requests overlap=6 FAIL
+click    overlap=1 PASS
+httpx    overlap=2 PASS
+```
+
+requests improves from 8 to 6 and stays above the limit of 5. PZA-FR-14 stays unmet. Three of the four two-signal hotspots on requests (`get_netrc_auth`, `super_len`, `Session.send`) are among its 10 largest Functions. Signal count ranks first, so no tie-break can move them. A tie-break of cognitive complexity per square root of statements was also tried and gave requests 8, click 3, httpx 2. Further reduction needs a change to the signal-first order or to the black-hole rule, which the owner has not approved. PZA-FR-9 in the PRD still describes the raw cognitive complexity tie-break.

@@ -14,9 +14,11 @@ The zombie scan runs as a subprocess so the measured output is exactly what
 a user of the CLI sees; the size ranking reuses the CLI's own file discovery
 and parser registry in-process so both sides cover the same files.
 
-A failing overlap is recorded, not tuned away: weights, ceilings, ranking
-and this check stay fixed (see the Size check decision in
-docs/plans/2026-11-29-polyglot-zombie-alignment.md). Serves PZA-FR-14.
+A failing overlap is recorded, not tuned away: weights, ceilings and this
+check stay fixed (see the Size check decision in
+docs/plans/2026-11-29-polyglot-zombie-alignment.md). The hotspot tie-break
+was reworked on 2026-12-02 and its result is in docs/size-check.md.
+Serves PZA-FR-14.
 """
 
 from __future__ import annotations

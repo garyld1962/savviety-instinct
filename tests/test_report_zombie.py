@@ -466,7 +466,7 @@ def test_two_signal_symbol_outranks_one_signal_symbol_of_any_size() -> None:
 
 
 def test_ties_break_on_cognitive_then_path_line_and_name() -> None:
-    """Hotspots with equal signal counts order by cognitive complexity, then path, then line."""
+    """Hotspots with equal signal counts order by cognitive complexity per statement, then path, then line."""
     a = _fn("a", 30, file_path="b.py", statements=3, silent=1)
     b = _fn("b", 10, file_path="b.py", statements=3, silent=1)
     c = _fn("c", 99, file_path="a.py", statements=3, silent=1)
@@ -482,6 +482,15 @@ def test_ties_break_on_cognitive_then_path_line_and_name() -> None:
         rows,
     )
     assert [h.qualname for h in report.hotspots] == ["d", "K", "c", "b", "a"]
+
+
+def test_equal_signal_counts_rank_by_cognitive_per_statement() -> None:
+    """A short tangled Function outranks a long one with higher raw cognitive complexity."""
+    long_fn = _fn("long_fn", 1, statements=300)
+    short_fn = _fn("short_fn", 400, statements=10)
+    rows = [*_fn_rows(long_fn, cognitive=90), *_fn_rows(short_fn, cognitive=40)]
+    report = compute([_result("a.py", (long_fn, short_fn))], rows)
+    assert [h.qualname for h in report.hotspots] == ["short_fn", "long_fn"]
 
 
 def test_hotspots_truncate_to_top() -> None:
