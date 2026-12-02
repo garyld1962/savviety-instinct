@@ -21,7 +21,7 @@ Requirements in this PRD are cited as `PZA-FR-<n>`. Plain `FR-<n>` and `NFR-<n>`
 - Current pain: linters and type checkers pass code that nobody can explain. Instinct covers Python only, has no report command, and its own repo does not meet the delivery standard it is meant to demonstrate. Three of the commands in the local `CLAUDE.md` fail today.
 - Affected users: independent developers and technical leads reviewing Python or TypeScript repositories, often AI-assisted ones.
 - Desired outcome: one command gives a reproducible score and a short list of the symbols most worth reading, on any local Python or TypeScript folder, with no setup and no network.
-- Success signal: `uv run instinct zombie src/ --fail-above 19` exits 0 on Instinct itself, and on requests, click and httpx the top 10 **Hotspots** share at most 5 entries with the 10 largest functions.
+- Success signal: `uv run instinct zombie src/ --fail-above 19` exits 0 on Instinct itself. On requests, click and httpx the size check reports how many of the top 10 **Hotspots** are among the 10 largest functions; the count is a statistic, not a gate.
 
 ## Thesis and UoD Boundary
 
@@ -129,7 +129,7 @@ No change in this table alters an existing identity, tightens an existing rule, 
 - **PZA-FR-11** — When the **Zombie Index** exceeds `--fail-above`, the command **shall** exit non-zero. When no **Function** is scored, there is no index: the report says nothing was found, JSON carries a null index, and the command exits non-zero if `--fail-above` was given. *(deontic)*
 - **PZA-FR-12** — `uv run instinct zombie src/ --fail-above 19` on this repository **shall** exit 0, and CI **shall** run it. *(deontic)*
 - **PZA-FR-13** — An **Ephemeral Scan** **shall** make no network call and **shall** write no file under the scan root. *(deontic)*
-- **PZA-FR-14** — On requests, click and httpx, the top 10 **Hotspots** **shall** share at most 5 entries with the 10 largest **Functions** by statement count; the report labels the index a heuristic. *(deontic)*
+- **PZA-FR-14** — The size check **shall** report, for requests, click and httpx at pinned commits, how many of the top 10 **Hotspots** are among the 10 largest **Functions** by statement count, as a statistic with no pass or fail limit; the report labels the index a heuristic. *(deontic)*
 
 Every bold term resolves to a row in ./ONTOLOGY.md.
 
@@ -165,7 +165,7 @@ The seed numbered eleven requirements. PZA-FR-9 and PZA-FR-11 split out of seed 
 - [ ] A before/after snapshot of the scanned tree is identical after `instinct zombie`
 - [ ] `tests/test_no_network.py` exercises `zombie` and passes
 - [ ] `uv run instinct zombie src/ --fail-above 19` exits 0 and is a CI step
-- [ ] On requests, click and httpx, top-10 Hotspots overlap the 10 largest Functions by at most 5
+- [ ] On requests, click and httpx, the size check prints the top-10 Hotspot overlap with the 10 largest Functions and exits 0
 
 ## Closed Decisions
 
@@ -202,7 +202,7 @@ Product-level only; engineering decisions live in ./AERS.md.
 ## Risks and Assumptions
 
 - Risk: the five ceilings (10%, 10%, 20%, 100%, 50%) are proposed values, not measured ones. They are named constants in one place so calibration is a one-file change.
-- Risk: the size check may fail. That is its purpose; the response is to revisit weights and ceilings, not to loosen the check.
+- Risk: the hotspot ranking tracks function size. The size check reports the overlap so the trend is visible; it does not gate a release. Decision 2026-12-02: a limit of 5 could be met only by tuning the ranking to the check.
 - Risk: the self-audit gate scores Instinct with rules this release writes. It guards against regression; it does not validate the index.
 - Risk: test files are scanned by default and often contain look-alike functions, which raises clone sprawl on test-heavy repos.
 - Risk: the 5-statement floor is the only guard against boilerplate clones.

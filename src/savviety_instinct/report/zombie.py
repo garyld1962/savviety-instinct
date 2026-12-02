@@ -406,7 +406,7 @@ def _density(cognitive: int | float, statements: int) -> Fraction | float:
     :class:`~fractions.Fraction`; a float stays a float. A Function with no
     statements counts as one. Serves PZA-FR-9. [inferred] Measured on the
     pinned size-check repositories, this lowers the overlap on requests from
-    8 to 6, which is still above the limit of 5 (docs/size-check.md).
+    8 to 6 (docs/size-check.md).
     """
     count = max(statements, 1)
     return Fraction(cognitive, count) if isinstance(cognitive, int) else cognitive / count

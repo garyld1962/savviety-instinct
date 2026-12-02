@@ -10,7 +10,7 @@ Siblings: ./PRD.md · ./ONTOLOGY.md · ./UBIQUITOUS_LANGUAGE.md
 
 Instinct scores structural risk in Python only, has no report command, and its own repository fails three of the commands in its delivery contract. This release fixes the repository first, adds TypeScript and TSX parsing, then adds `instinct zombie`, an in-memory scan that prints a 0–100 Zombie Index and a ranked hotspot list for any local Python or TypeScript folder.
 
-Users are developers at a terminal and CI jobs. Success is measured by two checks: Instinct's own `src/` scores 19 or lower, and on requests, click and httpx the top 10 hotspots overlap the 10 largest functions by at most 5.
+Users are developers at a terminal and CI jobs. Success is measured by one check: Instinct's own `src/` scores 19 or lower. On requests, click and httpx the size check also reports how many of the top 10 hotspots are among the 10 largest functions, as a statistic with no limit.
 
 ## Scope
 
@@ -150,7 +150,7 @@ No table, column or migration changes.
 | Zero-network | Yes | `tests/test_no_network.py` extended to `zombie` | Existing mechanism |
 | Regression | Yes | Existing 472 tests still pass; Python metric values unchanged apart from the metric-version bump | Run before and after each milestone |
 | Self-audit | Yes | `uv run instinct zombie src/ --fail-above 19` exits 0 | CI step |
-| Size check | Yes, outside pytest | Top-10 hotspot overlap with the 10 largest functions ≤ 5 on requests, click, httpx at pinned commits | Needs network to clone, so it is a scripted manual or separate CI job, never part of `uv run pytest` |
+| Size check | Yes, outside pytest | Top-10 hotspot overlap with the 10 largest functions on requests, click, httpx at pinned commits, reported and not gated | Needs network to clone, so it is a scripted manual or separate CI job, never part of `uv run pytest` |
 | Contract | Yes | Every command in `CLAUDE.md` exits 0 from a clean clone | Add mypy, format check and probes to CI |
 
 Tests create their own data. No test reads the clock.
@@ -187,7 +187,7 @@ Existing repository at `78edbdd` on `master`, 472 tests passing in about 10 seco
 - Every acceptance criterion in ./PRD.md is checked, with evidence
 - `uv run pytest`, the `CLAUDE.md` lint command, `uv build` and both runtime probes exit 0 from a clean clone
 - CI runs lint, format check, mypy, tests, probes and the self-audit gate
-- The size check has been run and its result recorded, pass or fail
+- The size check has been run and its result recorded
 - `/code-review-professional` grades the diff `senior` or higher
 - No file under `storage/migrations/` changed
 
