@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from typing import Final
 
 from savviety_instinct.analyze.metrics.cognitive import _compute
-from savviety_instinct.analyze.rules import load_cognitive_rules
+from savviety_instinct.analyze.rules import CognitiveRules, load_cognitive_rules
 from savviety_instinct.core.types import Language
 from savviety_instinct.parse.types import ControlFlowNode, FunctionDefNode
 
@@ -30,6 +30,15 @@ INNER_MIN_STATEMENTS: Final = 25
 
 INNER_MIN_SHARE_PERCENT: Final = 25
 """A block must hold at least this share of the Function's cognitive complexity."""
+
+INNER_MAX_DESCENTS: Final = 20
+"""Most levels a region may descend below its top-level block.
+
+Each step re-sums a child's subtree, so an unbounded walk down a very deep
+block costs time quadratic in its depth. Twenty levels is deeper than any
+readable function; a block nested further is reported at its twentieth
+level. [inferred]
+"""
 
 INNER_MAX_REGIONS: Final = 3
 """At most this many regions are listed per Function."""
@@ -66,8 +75,37 @@ def _block_shares(fn: FunctionDefNode, language: Language) -> list[tuple[Control
     return [(node, _compute((node,), rules)) for node in fn.control_flow]
 
 
+def _descend(
+    node: ControlFlowNode, value: int, total: int, rules: CognitiveRules
+) -> tuple[ControlFlowNode, int]:
+    """Follow ``node`` into its dominant child while one exists.
+
+    A child is dominant when it holds more than half of the block's
+    complexity and at least :data:`INNER_MIN_SHARE_PERCENT` of the whole
+    Function. The child's value is summed at the nesting it really has
+    inside the block, so it is exact. The walk stops at a block whose
+    complexity is spread over its children, which is the place to point at.
+    Serves PZA-FR-9.
+    """
+    nesting = 0
+    for _ in range(INNER_MAX_DESCENTS):
+        if rules.increments[node.kind].increments_nesting:
+            nesting += 1
+        for child in node.children:
+            share = _compute((child,), rules, nesting)
+            if share * 2 > value and share * 100 >= INNER_MIN_SHARE_PERCENT * total:
+                node, value = child, share
+                break
+        else:
+            break
+    return node, value
+
+
 def find_regions(fn: FunctionDefNode, language: Language) -> tuple[InnerRegion, ...]:
     """Return the blocks of ``fn`` that hold most of its cognitive complexity.
+
+    Each qualifying top-level block is narrowed to its dominant child, and
+    that child's dominant child, as far as :func:`_descend` goes.
 
     Empty for a Function below :data:`INNER_MIN_STATEMENTS`, one with no
     complexity, or one whose complexity is spread so thin that no block
@@ -77,18 +115,23 @@ def find_regions(fn: FunctionDefNode, language: Language) -> tuple[InnerRegion, 
     """
     if fn.statement_count < INNER_MIN_STATEMENTS:
         return ()
+    rules = load_cognitive_rules(language)
+    rules = load_cognitive_rules(language)
     parts = _block_shares(fn, language)
     total = sum(value for _, value in parts)
-    regions = [
-        InnerRegion(
-            node.source_range.line_start,
-            node.source_range.line_end,
-            node.kind.value,
-            value,
-            value * 100 // total,
+    regions = []
+    for node, value in parts:
+        if value * 100 < INNER_MIN_SHARE_PERCENT * total or value == 0:
+            continue
+        node, value = _descend(node, value, total, rules)
+        regions.append(
+            InnerRegion(
+                node.source_range.line_start,
+                node.source_range.line_end,
+                node.kind.value,
+                value,
+                value * 100 // total,
+            )
         )
-        for node, value in parts
-        if value * 100 >= INNER_MIN_SHARE_PERCENT * total > 0
-    ]
     regions.sort(key=lambda r: (-r.cognitive, r.line_start, r.line_end))
     return tuple(regions[:INNER_MAX_REGIONS])

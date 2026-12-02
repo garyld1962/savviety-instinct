@@ -17,7 +17,12 @@ from savviety_instinct.parse.types import (
     FunctionDefNode,
     ParseResult,
 )
-from savviety_instinct.report.regions import INNER_MIN_STATEMENTS, InnerRegion, find_regions
+from savviety_instinct.report.regions import (
+    INNER_MAX_DESCENTS,
+    INNER_MIN_STATEMENTS,
+    InnerRegion,
+    find_regions,
+)
 from savviety_instinct.report.zombie import compute
 
 IF = ControlFlowNodeKind.IF
@@ -46,11 +51,26 @@ def _fn(*blocks: ControlFlowNode, statements: int = 60) -> FunctionDefNode:
     )
 
 
-def test_dominant_block_is_the_only_region() -> None:
-    """A for-for-if block (6 of 7) is listed; the lone if (1 of 7) is under 25%."""
+def test_region_descends_to_the_dominant_child() -> None:
+    """A for-for-if block (6 of 7) narrows to its inner if (3 of 7); the lone if is under 25%."""
     heavy = _node(FOR, 30, 60, _node(FOR, 31, 59, _node(IF, 32, 40)))
     light = _node(IF, 10, 12)
-    assert find_regions(_fn(light, heavy), Language.PYTHON) == (InnerRegion(30, 60, "for", 6, 85),)
+    assert find_regions(_fn(light, heavy), Language.PYTHON) == (InnerRegion(32, 40, "if", 3, 42),)
+
+
+def test_region_stays_when_its_children_share_the_complexity() -> None:
+    """A for holding two equal ifs has no dominant child, so the for is the region."""
+    block = _node(FOR, 10, 40, _node(IF, 11, 20), _node(IF, 21, 30))
+    assert find_regions(_fn(block), Language.PYTHON) == (InnerRegion(10, 40, "for", 5, 100),)
+
+
+def test_descent_stops_when_the_child_is_under_the_function_floor() -> None:
+    """A child holding most of its block but under 25% of the Function is not chosen."""
+    block = _node(FOR, 10, 40, _node(IF, 11, 20))  # 3 of 11, child holds 2 (18%)
+    singles = [_node(IF, 100 + 10 * i, 105 + 10 * i) for i in range(8)]
+    assert find_regions(_fn(block, *singles), Language.PYTHON) == (
+        InnerRegion(10, 40, "for", 3, 27),
+    )
 
 
 def test_equal_blocks_list_in_line_order() -> None:
@@ -86,13 +106,13 @@ def test_function_without_complexity_has_no_region() -> None:
 
 
 def test_very_deep_block_does_not_overflow_the_stack() -> None:
-    """A block nested 5,000 levels deep is summed without recursion."""
+    """A block nested 5,000 levels deep is summed without recursion and capped in descent."""
     node = _node(IF, 5000, 5001)
     for depth in range(4999, 0, -1):
         node = _node(IF, depth, 6000, node)
     (region,) = find_regions(_fn(node), Language.PYTHON)
-    assert region.share_percent == 100
-    assert region.cognitive == 5000 * 5001 // 2
+    assert region.line_start == 1 + INNER_MAX_DESCENTS
+    assert region.share_percent >= 99
 
 
 def test_hotspot_carries_regions_for_a_large_function_only() -> None:
@@ -130,5 +150,5 @@ def test_hotspot_carries_regions_for_a_large_function_only() -> None:
     )
     report = compute([result], rows)
     by_name = {h.qualname: h for h in report.hotspots}
-    assert by_name["f"].inner == (InnerRegion(30, 60, "for", 3, 100),)
+    assert by_name["f"].inner == (InnerRegion(31, 40, "if", 2, 66),)
     assert by_name["s"].inner == ()

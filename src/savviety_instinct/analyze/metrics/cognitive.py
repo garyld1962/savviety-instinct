@@ -22,7 +22,7 @@ from savviety_instinct.core.types import (
 from savviety_instinct.parse.types import ControlFlowNode
 
 
-def _compute(nodes: tuple[ControlFlowNode, ...], rules: CognitiveRules) -> int:
+def _compute(nodes: tuple[ControlFlowNode, ...], rules: CognitiveRules, nesting: int = 0) -> int:
     """Sum the rule increments over `nodes` and everything nested under them.
 
     The walk keeps its own stack of ``(node, nesting)`` pairs and does not
@@ -31,10 +31,13 @@ def _compute(nodes: tuple[ControlFlowNode, ...], rules: CognitiveRules) -> int:
     ``RecursionError`` and ``instinct zombie`` then reported the file as
     clean because it had no metric rows. Each node's increment depends
     only on its own rule and the nesting carried down to it, so the sum
-    does not depend on visiting order. Serves PZA-FR-10.
+    does not depend on visiting order. ``nesting`` is the depth the nodes
+    start at: 0 for a Function's top-level nodes, more for nodes inside a
+    block, so a sub-block's share of the total can be read exactly.
+    Serves PZA-FR-10.
     """
     total = 0
-    stack = [(node, 0) for node in nodes]
+    stack = [(node, nesting) for node in nodes]
     while stack:
         node, nesting = stack.pop()
         rule = rules.increments[node.kind]
