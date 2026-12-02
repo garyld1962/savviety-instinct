@@ -81,6 +81,21 @@ def test_anonymous_callback_yields_no_function_and_counts_toward_enclosing() -> 
     assert "i" in fn.identifier_names
 
 
+def test_module_level_call_callback_is_named_by_its_binding() -> None:
+    """A callback passed to a call bound to a variable becomes a Function named for it (F-4)."""
+    source = (
+        "function memo<T>(fn: T): T { return fn; }\n"
+        "export const task = memo(() => { try { JSON.parse('bad'); } catch {} });\n"
+        "export const wrapped = memo(memo(function () { if (a) { b(); } }));\n"
+        "const plain = compute(1, 2);\n"
+    )
+    result = TYPESCRIPT_ADAPTER.parse_source(source.encode(), "f.ts")
+    by_name = {f.name: f for f in result.functions}
+    assert set(by_name) == {"memo", "task", "wrapped"}
+    assert by_name["task"].silent_exception_count == 1
+    assert _kinds(by_name["wrapped"].control_flow)[K.IF] == 1
+
+
 def test_classes_and_abstract_classes_with_method_names() -> None:
     """``component.tsx`` yields both classes with the qualified names of their methods."""
     result = TSX_ADAPTER.parse_path(FIXTURES / "component.tsx")

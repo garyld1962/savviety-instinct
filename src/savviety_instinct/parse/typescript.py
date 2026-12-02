@@ -1010,11 +1010,39 @@ def _function_target(node: Node, source: bytes) -> tuple[str, Node, Node] | None
     if node.type in ("variable_declarator", "public_field_definition"):
         name = node.child_by_field_name("name")
         value = _unwrap_transparent(node.child_by_field_name("value"))
+        if value is not None and value.type == "call_expression":
+            value = _callback_argument(value)
         if name is None or value is None or value.type not in _FUNCTION_VALUE_TYPES:
             return None
         if name.type not in _FUNCTION_NAME_TYPES:
             return None
         return _text(name, source), value, node
+    return None
+
+
+def _callback_argument(call: Node) -> Node | None:
+    """Return the first function passed to `call`, looking through nested calls.
+
+    ``export const task = memo(() => {...})`` binds the call's result, not
+    the callback, so without this the callback had no name and, with no
+    enclosing Function, was dropped from the scan with all its signals.
+    The binding's name now stands for the callback, as it does for
+    ``const task = () => {...}``. Nested wrappers such as
+    ``memo(forwardRef(...))`` are searched too, and a call with no function
+    argument returns None, so ``const n = compute(1)`` stays a plain value.
+    Serves PZA-FR-4. [inferred]
+    """
+    arguments = call.child_by_field_name("arguments")
+    if arguments is None:
+        return None
+    for arg in arguments.children:
+        value = _unwrap_transparent(arg) if arg.is_named else None
+        if value is None:
+            continue
+        if value.type in _FUNCTION_VALUE_TYPES:
+            return value
+        if value.type == "call_expression" and (found := _callback_argument(value)) is not None:
+            return found
     return None
 
 
