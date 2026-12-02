@@ -118,7 +118,7 @@ No change in this table alters an existing identity, tightens an existing rule, 
   | Sub-score | Weight | Eligible | Trips when | Ceiling |
   |---|---|---|---|---|
   | Swallowed Pulse | 25 | Functions with 3+ statements | swallowed-exception count ≥ 1 | 10% |
-  | Cognitive Black Holes | 25 | all Functions | cognitive complexity > 25 or npath > 200 | 10% |
+  | Cognitive Black Holes | 25 | all Functions | cognitive complexity > 25, or npath > 200 with cognitive complexity ≥ 15 | 10% |
   | Structural Clone Sprawl | 20 | Functions with 5+ statements | member of a **Structural Clone Group** | 20% |
   | Undocumented Complexity | 15 | Functions with cognitive complexity ≥ 15, and Classes with 2+ methods | doc quality `MISSING` or `PARROT` | 100% |
   | Ravioli and Bimodal Split | 15 | Source Files with at least one Function | trivial delegation ratio > 0.40 or length bimodality > 0.555 | 50% |
@@ -207,7 +207,7 @@ Product-level only; engineering decisions live in ./AERS.md.
 - Risk: test files are scanned by default and often contain look-alike functions, which raises clone sprawl on test-heavy repos.
 - Risk: the 5-statement floor is the only guard against boilerplate clones.
 - Load-bearing assumption: `tree-sitter-typescript` has a release compatible with the pinned `tree-sitter>=0.22,<0.24`. Not verified this session; the runtime probe in `CLAUDE.md` is the check.
-- Load-bearing assumption: the seed's thresholds (cognitive > 25, npath > 200, delegation > 0.40, bimodality > 0.555) are kept as written.
+- Load-bearing assumption: the seed's thresholds (cognitive > 25, npath > 200, delegation > 0.40, bimodality > 0.555) are kept as written, except that the npath trigger needs cognitive complexity ≥ 15 (owner decision 2026-12-02: npath alone tripped most black holes on requests, click, httpx and Instinct).
 
 ## Non-goals
 

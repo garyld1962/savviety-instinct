@@ -76,19 +76,21 @@ COGNITIVE_THRESHOLD: Final = 25
 """A Function whose cognitive complexity is above this is a black hole."""
 
 NPATH_THRESHOLD: Final = 200
-"""A Function whose NPATH is above this is a black hole.
+"""A Function whose NPATH is above this is a black hole, if it also meets :data:`NPATH_MIN_COGNITIVE`."""
 
-Known false positive, kept on purpose: the ``npath`` metric counts each
-ternary and each comprehension as 3 paths and multiplies siblings, so
-five of them in a row give 243 and a short function with no branching
-trips this rule alone. Requiring a minimum cognitive complexity
-alongside NPATH would remove those hits, but PZA-FR-8 states the rule
-as "cognitive complexity > 25 or npath > 200" and the PRD keeps the
-seed's thresholds as written and forbids editing the metric. The rule
-therefore stays as specified until the owner revisits it when the
-ceilings are calibrated. Until then such a Function still counts in the
-sub-score and is still listed, and only its hint differs
-(:data:`_NPATH_ONLY_HINT`).
+NPATH_MIN_COGNITIVE: Final = 15
+"""Cognitive complexity an NPATH-only black hole must also reach.
+
+The ``npath`` metric counts each ternary and each comprehension as 3 paths
+and multiplies siblings, so five of them in a row give 243 and a short
+function with no branching exceeds :data:`NPATH_THRESHOLD`. On requests,
+click, httpx and Instinct itself, NPATH alone tripped most black holes
+(10 of 16, 40 of 52, 16 of 17, 9 of 15). The floor is the same 15 as
+:data:`UNDOCUMENTED_MIN_COGNITIVE`, the complexity at which a Function
+must explain itself, and it removes 40 to 60% of those hits. The metric
+itself is unchanged; only the trip rule reads it with a floor. Serves
+PZA-FR-8. [inferred] Owner decision 2026-12-02, picked from floors of 8,
+10, 15 and dropping NPATH.
 """
 
 DELEGATION_THRESHOLD: Final = 0.40
@@ -130,10 +132,10 @@ _NPATH_ONLY_HINT: Final = (
 )
 """Black-hole hint for a Function that trips on NPATH alone.
 
-The rule that lists the Function is unchanged (see
-:data:`NPATH_THRESHOLD`), but "beyond review" would be a false statement
-about a short straight-line function, so the hint says what was measured
-and leaves the verdict to the reader. Serves PZA-FR-9.
+A Function with cognitive complexity from :data:`NPATH_MIN_COGNITIVE` up to
+:data:`COGNITIVE_THRESHOLD` and NPATH above :data:`NPATH_THRESHOLD` is
+listed, but "beyond review" would overstate it, so the hint says what was
+measured and leaves the verdict to the reader. Serves PZA-FR-9.
 """
 
 _UNEXPLAINED: Final = frozenset({DocQualityKind.MISSING, DocQualityKind.PARROT})
@@ -369,17 +371,22 @@ def _score_function(
     A missing metric value counts as not tripped, so a Function the
     metrics skipped never inflates the index.
 
-    The black-hole rule trips on NPATH alone, exactly as PZA-FR-8 writes
-    it, so a short function with several ternaries or comprehensions can
-    be listed as a black hole. :data:`NPATH_THRESHOLD` records why that
-    is not guarded by a cognitive-complexity floor here. Such a Function
-    is marked ``npath_only`` so its hotspot hint does not claim it is
-    beyond review.
+    The black-hole rule trips on cognitive complexity above
+    :data:`COGNITIVE_THRESHOLD`, or on NPATH above :data:`NPATH_THRESHOLD`
+    when cognitive complexity is at least :data:`NPATH_MIN_COGNITIVE`, so a
+    short function with several ternaries is not listed. A Function that
+    trips on NPATH alone is marked ``npath_only`` so its hotspot hint does
+    not claim it is beyond review.
     """
     cognitive = _numeric(values.get("cognitive_complexity"))
     npath = _numeric(values.get("npath"))
     over_cognitive = cognitive is not None and cognitive > COGNITIVE_THRESHOLD
-    over_npath = npath is not None and npath > NPATH_THRESHOLD
+    over_npath = (
+        npath is not None
+        and npath > NPATH_THRESHOLD
+        and cognitive is not None
+        and cognitive >= NPATH_MIN_COGNITIVE
+    )
     tripped = {
         "swallowed": fn.statement_count >= SWALLOWED_MIN_STATEMENTS
         and fn.silent_exception_count >= 1,

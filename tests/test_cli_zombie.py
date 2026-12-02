@@ -511,8 +511,10 @@ def test_deeply_nested_file_is_measured_and_fails_the_gate(tmp_path: Path) -> No
     assert runner.invoke(app, ["zombie", str(tmp_path), "--fail-above", "1"]).exit_code == 1
 
 
-#: TypeScript source of eight ``if`` statements in a row.
-_EIGHT_IFS = " ".join(["if (x) { w(); }"] * 8)
+#: TypeScript source of eight ``if`` statements in a row, each with an ``if`` inside it.
+#: Cognitive complexity 24 and NPATH 390625, so it is a black hole under both
+#: the cognitive floor of 15 and the NPATH threshold of 200.
+_EIGHT_NESTED_IFS = " ".join(["if (x) { if (x) { w(); } }"] * 8)
 
 
 def _hotspot_names(tmp_path: Path, source: str) -> list[str]:
@@ -525,20 +527,22 @@ def _hotspot_names(tmp_path: Path, source: str) -> list[str]:
 
 def test_same_line_functions_with_different_names_keep_their_own_metrics(tmp_path: Path) -> None:
     """A complex function after a trivial one on the same line is still a black hole."""
-    source = f"function innocent() {{ return 0; }} function risk(x) {{ {_EIGHT_IFS} }}\n"
+    source = f"function innocent() {{ return 0; }} function risk(x) {{ {_EIGHT_NESTED_IFS} }}\n"
     assert _hotspot_names(tmp_path, source) == ["risk"]
 
 
 def test_same_line_accessor_pair_keeps_its_own_metrics(tmp_path: Path) -> None:
     """A one-line get/set pair shares name, class and lines; the column tells them apart."""
-    source = f"class C {{ get v() {{ return 0; }} set v(x) {{ {_EIGHT_IFS} }} }}\n"
+    source = f"class C {{ get v() {{ return 0; }} set v(x) {{ {_EIGHT_NESTED_IFS} }} }}\n"
     names = _hotspot_names(tmp_path, source)
     assert len(names) == 1 and names[0].startswith("C.v")
 
 
 def test_same_line_same_name_methods_keep_their_own_metrics(tmp_path: Path) -> None:
     """Two object-literal methods named alike on one line do not share metrics."""
-    source = f"const o = {{ m() {{ return 0; }} }}; const p = {{ m(x) {{ {_EIGHT_IFS} }} }};\n"
+    source = (
+        f"const o = {{ m() {{ return 0; }} }}; const p = {{ m(x) {{ {_EIGHT_NESTED_IFS} }} }};\n"
+    )
     names = _hotspot_names(tmp_path, source)
     assert len(names) == 1 and names[0].startswith("m")
 
@@ -546,23 +550,25 @@ def test_same_line_same_name_methods_keep_their_own_metrics(tmp_path: Path) -> N
 def test_comment_before_else_block_does_not_hide_its_control_flow(tmp_path: Path) -> None:
     """A comment between ``else`` and its block leaves the branch measured."""
     for comment in ("/* note */", "// note\n"):
-        source = f"function risk(x) {{ if (x) {{}} else {comment} {{ {_EIGHT_IFS} }} }}\n"
+        source = f"function risk(x) {{ if (x) {{}} else {comment} {{ {_EIGHT_NESTED_IFS} }} }}\n"
         assert _hotspot_names(tmp_path, source) == ["risk"]
 
 
 def test_comment_before_else_if_does_not_hide_its_control_flow(tmp_path: Path) -> None:
     """A comment between ``else`` and ``if`` leaves the ``else if`` arm measured."""
     for comment in ("/* note */", "// note\n"):
-        source = f"function risk(x) {{ if (x) {{}} else {comment} if (x) {{ {_EIGHT_IFS} }} }}\n"
+        source = (
+            f"function risk(x) {{ if (x) {{}} else {comment} if (x) {{ {_EIGHT_NESTED_IFS} }} }}\n"
+        )
         assert _hotspot_names(tmp_path, source) == ["risk"]
 
 
 def test_wrapped_function_values_are_scanned(tmp_path: Path) -> None:
     """A function value in parentheses, a cast or ``!`` is still a scanned Function."""
-    arrow = f"((x) => {{ {_EIGHT_IFS} }})"
+    arrow = f"((x) => {{ {_EIGHT_NESTED_IFS} }})"
     for value in (
         arrow,
-        f"(function (x) {{ {_EIGHT_IFS} }})",
+        f"(function (x) {{ {_EIGHT_NESTED_IFS} }})",
         f"{arrow} as Handler",
         f"{arrow} satisfies Handler",
         f"{arrow}!",
@@ -572,9 +578,7 @@ def test_wrapped_function_values_are_scanned(tmp_path: Path) -> None:
 
 def test_private_arrow_field_and_private_method_are_scanned(tmp_path: Path) -> None:
     """A ``#name`` arrow field is a Function like a ``#name`` method, ``#`` kept."""
-    source = (
-        f"class A {{\n  #field = (x) => {{ {_EIGHT_IFS} }};\n  #method(x) {{ {_EIGHT_IFS} }}\n}}\n"
-    )
+    source = f"class A {{\n  #field = (x) => {{ {_EIGHT_NESTED_IFS} }};\n  #method(x) {{ {_EIGHT_NESTED_IFS} }}\n}}\n"
     assert _hotspot_names(tmp_path, source) == ["A.#field", "A.#method"]
 
 

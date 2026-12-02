@@ -166,6 +166,7 @@ def test_constants_match_the_prd_table() -> None:
     assert list(zombie.CEILINGS) == list(zombie.SUB_SCORE_NAMES)
     assert zombie.COGNITIVE_THRESHOLD == 25
     assert zombie.NPATH_THRESHOLD == 200
+    assert zombie.NPATH_MIN_COGNITIVE == 15
     assert zombie.DELEGATION_THRESHOLD == 0.40
     assert zombie.BIMODALITY_THRESHOLD == 0.555
     assert zombie.SUB_SCORE_NAMES == (
@@ -270,16 +271,18 @@ def test_swallowed_pulse_eligibility_and_trip() -> None:
 
 def test_cognitive_black_holes_trip_on_either_threshold() -> None:
     """A function trips above either threshold and not at it."""
-    fns = tuple(_fn(f"f{i}", i * 10 + 1) for i in range(4))
+    fns = tuple(_fn(f"f{i}", i * 10 + 1) for i in range(6))
     rows = [
         *_fn_rows(fns[0], cognitive=25, npath=200),  # at thresholds, no trip
         *_fn_rows(fns[1], cognitive=26),  # trips on cognitive
-        *_fn_rows(fns[2], npath=201),  # trips on npath
+        *_fn_rows(fns[2], cognitive=15, npath=201),  # trips on npath at the floor
         *_fn_rows(fns[3]),
+        *_fn_rows(fns[4], cognitive=14, npath=10**6),  # npath alone, under the floor: no trip
+        *_fn_rows(fns[5], cognitive=0, npath=243),  # a run of ternaries: no trip
     ]
     report = compute([_result("a.py", fns)], rows)
     sub = _sub(report, "cognitive_black_holes")
-    assert (sub.eligible, sub.tripped) == (4, 2)
+    assert (sub.eligible, sub.tripped) == (6, 2)
     assert {h.qualname for h in report.hotspots} == {"f1", "f2"}
 
 
@@ -518,7 +521,7 @@ def test_black_hole_hint_does_not_call_an_npath_only_function_beyond_review() ->
     """A Function over the NPATH threshold alone is listed, with a hint that states the measure."""
     by_npath, by_cognitive, by_both = _fn("paths", 1), _fn("deep", 5), _fn("both", 9)
     rows = [
-        *_fn_rows(by_npath, cognitive=6, npath=324),
+        *_fn_rows(by_npath, cognitive=16, npath=324),
         *_fn_rows(by_cognitive, cognitive=26, npath=10),
         *_fn_rows(by_both, cognitive=26, npath=324),
     ]
