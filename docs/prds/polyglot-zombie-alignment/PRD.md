@@ -124,7 +124,7 @@ No change in this table alters an existing identity, tightens an existing rule, 
   | Ravioli and Bimodal Split | 15 | Source Files with at least one Function | trivial delegation ratio > 0.40 or length bimodality > 0.555 | 50% |
 
   A **Structural Clone Group** is two or more **Functions** in one **Language** with the same shape hash, each with 5+ statements. A sub-score with nothing eligible is 0. The same inputs **shall** give byte-identical output. *(alethic)*
-- **PZA-FR-9** — A scan **shall** list up to `--top` **Hotspots**, at most one per **Function** or **Class**, ranked by the number of signals tripped (swallowed, black hole, clone, undocumented), then cognitive complexity descending, then file path, line and qualified name. Each shows file path, line, qualified name, **Language**, signals and a remediation hint. *(alethic)*
+- **PZA-FR-9** — A scan **shall** list up to `--top` **Hotspots**, at most one per **Function** or **Class**, ranked by the number of signals tripped (swallowed, black hole, clone, undocumented), then cognitive complexity per statement descending, then file path, line and qualified name. Each shows file path, line, qualified name, **Language**, signals and a remediation hint. *(alethic)*
 - **PZA-FR-10** — `instinct zombie [PATH]` (default `.`) **shall** scan every `.py`, `.ts`, `.mts`, `.cts` and `.tsx` file under the path, skipping `node_modules/`, `.next/`, `dist/`, `build/`, `.venv/` and `*.d.ts`, without needing `.instinct/` or git. It supports `--format rich|json`, `--top <int>` (default 10), `--lang python,typescript` and `--fail-above <int>`. File paths in output are relative to the scan root with forward slashes. *(deontic for the skip list)*
 - **PZA-FR-11** — When the **Zombie Index** exceeds `--fail-above`, the command **shall** exit non-zero. When no **Function** is scored, there is no index: the report says nothing was found, JSON carries a null index, and the command exits non-zero if `--fail-above` was given. *(deontic)*
 - **PZA-FR-12** — `uv run instinct zombie src/ --fail-above 19` on this repository **shall** exit 0, and CI **shall** run it. *(deontic)*
@@ -181,7 +181,7 @@ Product-level only; engineering decisions live in ./AERS.md.
 | Module | A synonym for one Source File | Interview; matches code, same in both languages |
 | Parrot rule | 70% name overlap | Interview; the token-count rule flags all short docstrings |
 | Swallowed rule | Narrow list; log-only counts | Interview; fewer false alarms |
-| Hotspot rank | Signals tripped, then cognitive complexity | Interview; avoids a size ranking |
+| Hotspot rank | Signals tripped, then cognitive complexity per statement | Interview; avoids a size ranking |
 | Sub-score shape | Share ÷ ceiling, capped at 1 | Interview; plain shares never leave HEALTHY |
 | Empty scan | No index; fails a gate | Interview; a wrong path must not pass CI |
 | Citations | `PZA-FR-<n>` | Interview; three clashing schemes |
