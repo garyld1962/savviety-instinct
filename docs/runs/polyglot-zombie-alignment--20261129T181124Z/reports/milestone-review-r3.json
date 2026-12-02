@@ -1,0 +1,119 @@
+{
+  "id": "polyglot-zombie-alignment--20261129T181124Z/milestone-review/r3",
+  "absence_claims": [
+    {
+      "claim": "No test passes a .mts or .cts file through `instinct zombie`; the only hits are in tests/test_parse_adapter.py, which tests the registry and `_discover_files`.",
+      "surface": "tests/ (grep for `.mts` and `.cts`)"
+    },
+    {
+      "claim": "No test asserts that two TypeScript functions of different shape get different shape hashes; the full suite passes with the TypeScript hash forced to a constant.",
+      "surface": "tests/ (grep for `ast_hash` in tests/test_parse_typescript.py, tests/test_parse_typescript_properties.py, tests/integration/test_typescript_metrics.py) and the mutation run"
+    },
+    {
+      "claim": "No test runs the unreadable-file branch of `scan` (lines 120-122, 131), the file-as-PATH branch of `discover` (line 90) or the invalid `--format` branch of `zombie_cmd` (app.py lines 228-229).",
+      "surface": "tests/test_cli_zombie.py and the coverage report for src/savviety_instinct/cli/zombie.py and cli/app.py"
+    },
+    {
+      "claim": "No test runs the `finally` walk in `_walk_try` (line 267).",
+      "surface": "Coverage report for src/savviety_instinct/parse/typescript.py"
+    },
+    {
+      "claim": "The hotspot table has no Language column.",
+      "surface": "src/savviety_instinct/cli/zombie.py render_rich"
+    },
+    {
+      "claim": "No security finding: no secret, no network call, no subprocess, no unescaped untrusted text in output, no write under the scan root.",
+      "surface": "Diff of src/savviety_instinct/cli/zombie.py, cli/app.py, report/zombie.py, parse/typescript.py, parse/python.py, scripts/size_check.py, .github/workflows/ci.yml, pyproject.toml"
+    }
+  ],
+  "components": [
+    "Repo config, CI and dependencies",
+    "Docs: decisions and traceability",
+    "Size check script",
+    "Parse adapter and Python parser",
+    "TypeScript parser",
+    "Analyze pipeline, rules and metrics",
+    "Zombie report",
+    "CLI",
+    "Package-wide standards and audits"
+  ],
+  "considered_rejected": [
+    "security: path traversal or symlink escape in `discover` - PATH is the operator's own CLI argument, os.walk does not follow directory symlinks, and the scan only reads files and writes nothing",
+    "security: Rich markup injection from file paths or symbol names - every report-derived cell passes through rich.markup.escape, and JSON goes through json.dumps",
+    "security: CI workflow and pyproject changes - no secrets, no new permissions, the dependency is pinned to tree-sitter-typescript 0.23.*",
+    "security: scripts/size_check.py - prints pinned SHAs only; no network or subprocess call in this diff",
+    "correctness: absolute `scan_root` in JSON when PATH is absolute - AERS says scan_root echoes the argument as typed",
+    "correctness: name-only call resolution in `_collect_call_sites` (`items.map()` resolves to a top-level `map`) - mirrors the documented Python rule 'callee_name matches a FunctionDef.name defined in the same file'",
+    "correctness: nested ternaries emitted as same-depth siblings (cognitive 2, Sonar 3) - pinned on purpose by tests/integration/test_typescript_metrics.py for nestedTernary",
+    "correctness: `_call_is_passthrough` accepts a zero-argument call in a function with parameters - the Python adapter gives the same result (`def f(a, b): return g()` is return_passthrough), so it is existing shared behaviour",
+    "correctness: `except ...: continue` is not counted as swallowed in Python - PZA-FR-7 lists the allowed handler bodies and `continue` is not among them",
+    "correctness: functions wrapped in a call (`const X = memo(() => {...})`) and anonymous default exports are not Functions - PZA-FR-5 says anonymous callbacks are not Functions",
+    "correctness: two Functions on the same line span resolve to the first in resolve_function_node - documented existing limitation in _resolve.py",
+    "correctness: `--lang \"python,\"` exits 2 with 'unknown language ''' - a usage error is an acceptable result for a malformed list",
+    "correctness: index arithmetic, half-up rounding, band boundaries and trip thresholds in report/zombie.py - checked against the PZA-FR-8 table; no fault found",
+    "correctness: `.d.mts` / `.d.cts` files are scanned - PZA-FR-4 and PZA-FR-10 name only `*.d.ts`",
+    "tests: test_constants_match_the_prd_table restates constants - weak but harmless next to the behavioural boundary tests",
+    "dialect/typescript-types: `console.log` in tests/fixtures/typescript/names.ts - the fixture is parser input and the call is asserted on by test_call_to_name_not_defined_in_file_is_unresolved",
+    "Absence of Task 9-15 work (size-check measurement, CI self-audit gate, traceability doc) - expected absent per the plan progress note"
+  ],
+  "findings": [
+    "F-8",
+    "F-5",
+    "F-9",
+    "F-10",
+    "F-11",
+    "F-7",
+    "F-12",
+    "F-13",
+    "F-14",
+    "F-15",
+    "F-16"
+  ],
+  "inspected": [
+    "profiles/breakpoint.yaml and concept/security.md, concept/correctness.md, concept/tests.md, concept/_severity.md (domain-review skill)",
+    "src/savviety_instinct/cli/zombie.py (full file)",
+    "src/savviety_instinct/cli/app.py (diff, zombie_cmd and _version_option)",
+    "src/savviety_instinct/report/zombie.py (full file)",
+    "src/savviety_instinct/parse/typescript.py (full file, plus probes run through the adapter)",
+    "src/savviety_instinct/parse/doc_quality.py (full file, plus probes)",
+    "src/savviety_instinct/parse/adapter.py (full file)",
+    "src/savviety_instinct/parse/python.py (diff: silent-handler, docstring and call-resolution code)",
+    "src/savviety_instinct/parse/types.py (diff: DocQualityKind, LOGGING_METHOD_NAMES)",
+    "src/savviety_instinct/analyze/pipeline.py, persistence.py, rules.py, metrics/cognitive.py, metrics/_resolve.py (diff)",
+    "src/savviety_instinct/core/cognitive_rules/typescript.yaml",
+    "Other src/savviety_instinct/** files in the diff (storage, config, core/types.py, graph, metrics, package __init__ files): scanned the diff for non-docstring changes; found docstring-only changes plus Protocol stubs gaining docstrings",
+    "scripts/size_check.py, .github/workflows/ci.yml, pyproject.toml, .gitignore, CLAUDE.md (diff)",
+    "tests/test_cli_zombie.py (full file)",
+    "tests/test_parse_typescript.py (lines 30-199)",
+    "tests/test_report_zombie.py (lines 150-260: constants, bands, index arithmetic, first trip-rule tests)",
+    "tests/test_parse_typescript_properties.py (lines 1-80)",
+    "tests/fixtures/typescript/*.ts, *.tsx (grep for type-system smells; nesting.ts head)",
+    "docs/prds/polyglot-zombie-alignment/PRD.md lines 105-135 and AERS.md decision rows (context only)",
+    "Full test suite run: 760 passed; coverage report for the changed modules",
+    "Mutation run: suite re-run with savviety_instinct.parse.typescript.hash_ast_sexp forced to a constant",
+    "Manual CLI runs of `instinct zombie`: deep-expression .ts file, unreadable file, single-file PATH, `--lang python,`"
+  ],
+  "not_verified": [
+    "uv.lock (not opened)",
+    "tests/test_report_zombie.py outside lines 150-260",
+    "tests/test_report_zombie_properties.py",
+    "tests/test_parse_doc_quality.py",
+    "tests/test_parse_silent_exceptions.py",
+    "tests/test_docstring_standard.py",
+    "tests/test_no_network.py",
+    "tests/test_cli_version.py",
+    "tests/test_analyze_rules.py",
+    "tests/test_analyze_pipeline.py",
+    "tests/test_parse_adapter.py (only grep hits for .mts/.cts read)",
+    "tests/integration/test_typescript_metrics.py (only grep hits read)",
+    "tests/test_parse_typescript_properties.py after line 80",
+    "tests/fixtures/typescript/* contents beyond a grep and the head of nesting.ts",
+    "Behaviour of `instinct zombie` on Windows (the path-separator finding is reasoned from pathlib semantics, not run)",
+    "Docstring bodies of the docstring-only source files (storage, config, graph, metrics) were not read for accuracy",
+    "jev-gate invariant pre-audit: skipped, the repo has no .jev-gate.toml",
+    "Worker dispatch: this session has no sub-agent tool, so the three domains were applied in one pass by this agent rather than by separate workers"
+  ],
+  "outcome": "Needs changes",
+  "round": 3,
+  "stage": "Milestone review"
+}

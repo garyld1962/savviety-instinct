@@ -1,0 +1,23 @@
+{
+  "id": "I-b4ea188a4e",
+  "fingerprint": {
+    "file": "src/savviety_instinct/parse/python.py",
+    "rule": "abstraction",
+    "source": "professional-review",
+    "target": "_count_silent_handlers"
+  },
+  "level": "medium",
+  "level_set_by": "run",
+  "state": "Open",
+  "summary": "The silent-handler walk and its allow-list are rewritten per language and duplicated in typescript.py, so a change to what counts as swallowing must be made twice.",
+  "consequence": "Maintainers who change what counts as a swallowed exception must edit two near-identical stack walks, and the Python and TypeScript rules can drift apart.",
+  "evidence": "src/savviety_instinct/parse/python.py:540: python.py:540 and typescript.py:678 share the same stack walk, the same 'all statements silent' test and near-identical docstrings; only node-type names differ.",
+  "fix": "Extract a language-neutral walk that takes node-type names and a per-language is_silent predicate, or move the rule into the adapter Protocol.",
+  "first_seen": "polyglot-zombie-alignment--20261201T214154Z",
+  "sightings": [
+    "polyglot-zombie-alignment--20261201T214154Z"
+  ],
+  "fixed_by": null,
+  "duplicate_of": null,
+  "notes": []
+}

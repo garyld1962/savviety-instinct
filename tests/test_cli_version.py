@@ -23,3 +23,12 @@ def test_version_lists_every_registered_metric() -> None:
     assert "(none registered)" not in result.stdout
     for metric in METRICS_REGISTRY:
         assert f"  {metric.id}: {metric.version}" in result.stdout
+
+
+def test_version_option_matches_version_subcommand() -> None:
+    """``--version`` exits 0 and prints what the ``version`` subcommand prints."""
+    option = runner.invoke(app, ["--version"], catch_exceptions=False)
+    subcommand = runner.invoke(app, ["version"], catch_exceptions=False)
+    assert option.exit_code == 0
+    assert option.stdout.splitlines()[0] == f"instinct {__version__}"
+    assert option.stdout == subcommand.stdout

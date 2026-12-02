@@ -1,0 +1,61 @@
+{
+  "id": "polyglot-zombie-alignment--20261129T165011Z/milestone-review/r2",
+  "absence_claims": [
+    {
+      "claim": "No test registers an adapter with more than one extension, so no test checks that a clash leaves the registry unchanged for the adapter's other extensions.",
+      "surface": "tests/test_parse_adapter.py"
+    },
+    {
+      "claim": "build_artifacts contains no Language constant; both Artifact constructions read result.language.",
+      "surface": "src/savviety_instinct/analyze/pipeline.py (build_artifacts)"
+    }
+  ],
+  "components": [
+    "repo-config-and-ci",
+    "docs",
+    "parse-layer",
+    "analyze-layer",
+    "report-zombie",
+    "cli",
+    "package-wide-standards-and-guards"
+  ],
+  "considered_rejected": [
+    "_discover_files now uses path.rglob('*') filtered by suffix, which can match a directory named like 'x.py' \u2014 rejected: the earlier rglob('*.py') matched such directories too, so the change adds no new fault.",
+    "summary.functions_analyzed is now incremented once by len(result.functions) instead of per function \u2014 rejected: it runs at the same point in both pipelines and yields the same total.",
+    "The `assert context.parse_result is not None` added in CognitiveMetric.compute \u2014 rejected: resolve_function_node raises ValueError first for a None parse_result, so the assert only narrows the type.",
+    "test_build_artifacts_takes_language_from_parse_result relabels a Python ParseResult as TypeScript instead of parsing real TypeScript \u2014 rejected: the test targets build_artifacts only, and no TypeScript adapter exists until Task 7.",
+    "CI runtime probe does not import tree_sitter_typescript while CLAUDE.md's probe does \u2014 rejected: Task 5 restores that probe and has not run."
+  ],
+  "findings": [
+    "F-2"
+  ],
+  "inspected": [
+    "tests/test_analyze_pipeline.py (full diff, incl. fix commit e5c48b0; test file run: pass)",
+    "tests/test_parse_adapter.py (whole file; test file run: pass)",
+    "src/savviety_instinct/parse/adapter.py (whole file)",
+    "src/savviety_instinct/analyze/pipeline.py (changed lines, build_artifacts whole)",
+    "src/savviety_instinct/analyze/persistence.py (changed lines)",
+    "src/savviety_instinct/analyze/rules.py (changed lines)",
+    "src/savviety_instinct/analyze/metrics/cognitive.py (changed lines)",
+    "src/savviety_instinct/cli/app.py (changed lines)",
+    "src/savviety_instinct/parse/python.py (changed lines)",
+    "tests/test_cli_version.py (changed lines)",
+    ".github/workflows/ci.yml (changed lines)",
+    ".gitignore (changed lines)",
+    "src/savviety_instinct/core/types.py (Language enum only)",
+    "docs/runs/polyglot-zombie-alignment--20261129T165011Z/receipt.json (round-1 findings F-1, F-2, as context)"
+  ],
+  "not_verified": [
+    "tests/test_docstring_standard.py: not opened this round",
+    "pyproject.toml and uv.lock: the diff for these paths showed no changed lines; not opened",
+    "CLAUDE.md: tracked-file diff not opened this round",
+    "docs/size-check.md and docs/plans/2026-11-29-polyglot-zombie-alignment-traceability.md: not opened",
+    "Docstring-only source changes not opened this round: src/savviety_instinct/**/__init__.py, analyze/metrics/{_resolve,cyclomatic,function_length_bimodality,identifier_quality,max_nesting_depth,median_function_length,npath,statement_count,trivial_delegation_ratio}.py, config/{loader,models}.py, core/types.py (beyond the Language enum), graph/{builder,types}.py, parse/{hashing,types}.py, storage/{_git,fingerprint,interfaces,run_meta,sqlite_store}.py",
+    "jev-gate invariant pre-audit (step 2a): skipped, not run",
+    "Full test suite, lint and mypy: not run; only tests/test_analyze_pipeline.py and tests/test_parse_adapter.py were run (22 passed)",
+    "The review ran as a single agent applying the three breakpoint Domains in turn; this subagent has no tool to dispatch separate Domain workers"
+  ],
+  "outcome": "Approve",
+  "round": 2,
+  "stage": "Milestone review"
+}

@@ -1,0 +1,57 @@
+{
+  "id": "polyglot-zombie-alignment--20261201T214154Z/plan-alignment/r1",
+  "absence_claims": [],
+  "components": [
+    "Repo config and CI",
+    "Docs and decisions",
+    "Parse adapter and Python parser",
+    "TypeScript parser",
+    "Zombie parse signals",
+    "Analyze pipeline, metrics and rules",
+    "Zombie report",
+    "CLI",
+    "Package-wide standards and audits"
+  ],
+  "considered_rejected": [
+    "docs/decisions/ADR-011-nested-function-handlers.md: authorized by the Later decision records closed decision",
+    "docs/postmortems/**, docs/runs/** receipts, reports and report.html: generated run artifacts",
+    "uv.lock change: lock-file",
+    "pyproject.toml tree-sitter-typescript==0.23.* and mypy override: Task 5",
+    "Refactors in config/models.py, config/loader.py, rules.py (_parse_increments), function_length_bimodality (_central_moment, _calibration), graph/builder.py (_name_index), cli/app.py (_read_or_empty), storage/_git.py (git_capture), parse/_read.py: Task 13 lets source be restructured to pass the self-audit (split black-hole functions, remove swallowed handlers, merge clones)",
+    "Docstring additions across src/savviety_instinct/**: Task 4 and Documentation Comments are planned work",
+    "analyze/pipeline.py build_artifacts, _iter_metrics, _report_parse_error and persistence.py _build_run_meta and related helpers: Task 3 extraction and Task 13 splits",
+    "docs/size-check.md FAIL on requests and scripts/size_check.py: matches Expected Findings (PZA-FR-14)",
+    "npath _leaf_npath, _if_chain_npath and python.py _count_statements faults: listed in Expected Findings",
+    "Missing tests/fixtures/*/zombie directories: write-scope entries, not a required deliverable; tests cover the cases inline",
+    "Task 3 test_analyze_persistence.py unchanged: it is the characterization baseline and was expected to pass untouched"
+  ],
+  "findings": [
+    "F-23",
+    "F-24",
+    "F-25",
+    "F-26",
+    "F-27",
+    "F-28",
+    "F-29",
+    "F-30",
+    "F-31"
+  ],
+  "inspected": [
+    "docs/plans/2026-11-29-polyglot-zombie-alignment.md (all 15 tasks, closed decisions, expected findings)",
+    "git diff ce52f1f..HEAD --stat (161 files)",
+    "CLAUDE.md, .gitignore, .github/workflows/ci.yml, pyproject.toml diffs",
+    "analyze/pipeline.py, persistence.py, parse/adapter.py, cli/app.py diffs",
+    "analyze/metrics/* non-docstring diffs, _resolve.py, core/types.py, parse/hashing.py, graph/builder.py, config/*, storage/_git.py, rules.py",
+    "docs/size-check.md, traceability doc row counts, scripts/size_check.py --list",
+    "rg PYTHON_ADAPTER / _module_ast_hash acceptance checks"
+  ],
+  "not_verified": [
+    "Whether each task's full acceptance command suite exits 0 (tests, ruff, mypy, build were not run)",
+    "Internal behaviour of parse/typescript.py, report/zombie.py and cli/zombie.py against the AERS spec (AERS/PRD files not read)",
+    "Task 13 doc_quality REASONED assertion in tests/test_docstring_standard.py body",
+    "Whether tests/fixtures/python/zombie and tests/fixtures/typescript/zombie, listed in Task 10 write scope, are required: they do not exist, and tests appear to build inline fixtures"
+  ],
+  "outcome": "Approve",
+  "round": 1,
+  "stage": "Plan alignment"
+}

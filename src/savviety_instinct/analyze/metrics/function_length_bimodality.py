@@ -24,6 +24,8 @@ KNOWN GAPS (metric_version=1.0.0):
 - Small-n bias: Pearson's BC at n<30 tends to undershoot the true asymptotic
   threshold; a bimodal fixture at n=8 may yield BC≈0.4 even when the
   distribution is visually bimodal. Calibration via n≥30 samples is authoritative.
+
+Serves FR-7, FR-8 and NFR-22.
 """
 
 from __future__ import annotations
@@ -44,17 +46,25 @@ MIN_VALID_N: int = 4
 HIGH_CONFIDENCE_N: int = 30
 
 
+def _central_moment(samples: Sequence[int], mean: float, order: int) -> float:
+    """Population central moment of `order`, dividing by n rather than n - 1.
+
+    The population form is what Pearson's coefficient is defined over.
+    """
+    return sum((x - mean) ** order for x in samples) / len(samples)
+
+
 def _bimodality_coefficient(samples: Sequence[int]) -> float:
     """Pearson's moment coefficient of bimodality. Returns 0.0 if undefined."""
     n = len(samples)
     if n < MIN_VALID_N:
         return 0.0
     mean = statistics.fmean(samples)
-    m2 = sum((x - mean) ** 2 for x in samples) / n
+    m2 = _central_moment(samples, mean, 2)
     if m2 == 0:  # all values identical — bimodality undefined
         return 0.0
-    m3 = sum((x - mean) ** 3 for x in samples) / n
-    m4 = sum((x - mean) ** 4 for x in samples) / n
+    m3 = _central_moment(samples, mean, 3)
+    m4 = _central_moment(samples, mean, 4)
     skewness = m3 / (m2**1.5)
     kurtosis = m4 / (m2**2) - 3  # excess kurtosis
     denom = kurtosis + 3 * (n - 1) ** 2 / ((n - 2) * (n - 3))
@@ -63,7 +73,25 @@ def _bimodality_coefficient(samples: Sequence[int]) -> float:
     return float((skewness**2 + 1) / denom)
 
 
+def _calibration(n: int) -> tuple[Confidence, str]:
+    """Return the confidence and note for a coefficient computed over `n` Functions.
+
+    Below :data:`HIGH_CONFIDENCE_N` the value is reported but marked LOW,
+    because the coefficient is unstable on small samples.
+    """
+    if n < HIGH_CONFIDENCE_N:
+        return Confidence.LOW, f"n={n} (below calibration min {HIGH_CONFIDENCE_N})"
+    return Confidence.HIGH, f"n={n}"
+
+
 class FunctionLengthBimodalityMetric:
+    """Module-scoped bimodality of function lengths.
+
+    Undefined cases (too few functions, all lengths equal) return 0.0
+    with LOW confidence and a note, rather than a fabricated value.
+    Serves FR-7 and NFR-22.
+    """
+
     id: str = "function_length_bimodality"
     version: str = "1.0.0"
     applies_to: frozenset[ArtifactKind] = frozenset({ArtifactKind.MODULE})
@@ -71,6 +99,11 @@ class FunctionLengthBimodalityMetric:
     shape_invariant: bool = True
 
     def compute(self, artifact: Artifact, context: AnalysisContext) -> MetricValue:
+        """Return Pearson's bimodality coefficient over statement counts.
+
+        The all-equal case is checked here, before the helper, so the note
+        can say why the value is 0.0. Serves FR-7.
+        """
         if context.parse_result is None:
             raise ValueError(f"{self.id} requires AnalysisContext.parse_result")
         fns = context.parse_result.functions
@@ -97,14 +130,7 @@ class FunctionLengthBimodalityMetric:
             )
 
         bc = _bimodality_coefficient(counts)
-
-        if n < HIGH_CONFIDENCE_N:
-            confidence = Confidence.LOW
-            notes = f"n={n} (below calibration min {HIGH_CONFIDENCE_N})"
-        else:
-            confidence = Confidence.HIGH
-            notes = f"n={n}"
-
+        confidence, notes = _calibration(n)
         return MetricValue(
             metric_id=self.id,
             value=bc,

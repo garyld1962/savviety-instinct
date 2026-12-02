@@ -1,0 +1,224 @@
+{
+  "schema_version": 2,
+  "run_id": "polyglot-zombie-alignment--20261201T211847Z",
+  "plan_slug": "polyglot-zombie-alignment",
+  "plan_sha": "4b16a587d3ec153861f102a3d9b1bb6b763d8748867dd61c3634afff917ffae6",
+  "base_sha": "ce52f1f3f663f774cbc25279e3a726abea65fcde",
+  "repo": {
+    "root_commit": "734e6d7277ba6d93ea0fdb51ee93d76dc787d631",
+    "origin": "git@github.com:garyld1962/savviety-instinct.git"
+  },
+  "launch": {
+    "branch": "execute-plan/polyglot-zombie-alignment-20261129T165011Z",
+    "commands": {
+      "build": "uv build",
+      "defaultBranch": "master",
+      "install": "uv sync",
+      "lint": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+      "test": "uv run pytest"
+    },
+    "flags": {
+      "modelRouting": "auto"
+    }
+  },
+  "started_at": "2026-12-01T21:19:10Z",
+  "settings": {
+    "accepted_risks": [],
+    "adversarial_review": "on",
+    "fix_line": "critical",
+    "minimum_grade": "senior"
+  },
+  "stages": [
+    {
+      "name": "PRD validation",
+      "notes": "Ready (structural 0, ontology Ready, composite 0; recorded in the plan for PRD a62ecb417a98, which is unchanged)",
+      "result": "Passed",
+      "recorded_at": "2026-12-01T21:21:45Z"
+    },
+    {
+      "name": "Planning",
+      "result": "Passed",
+      "recorded_at": "2026-12-01T21:21:45Z"
+    },
+    {
+      "name": "Implementation",
+      "notes": "Parallel group failed: Task 2: AMBIGUITY: The acceptance check `ls docs/decisions/ADR-0*.md | wc -l` expects 10, but there are 11 files. ADR-011, added by review fix cc59953 (F-21), records a later decision and also matches the glob. Task 2's own work is complete, and deleting ADR-011 would undo a recorded review decision, so I did not delete it. Please choose one: (a) change the Task 2 acceptance bullet so it counts only ADR-001 to ADR-010, for example `ls docs/decisions/ADR-00*.md docs/decisions/ADR-010-*.md | wc -l` prints 10, or have it require at least 10; or (b) confirm that ADR-011 should be removed or moved.",
+      "result": "Failed",
+      "recorded_at": "2026-12-01T21:23:37Z"
+    },
+    {
+      "name": "Milestone review",
+      "result": "Not reached",
+      "recorded_at": "2026-12-01T21:23:37Z"
+    },
+    {
+      "name": "Checkpoint",
+      "result": "Not reached",
+      "recorded_at": "2026-12-01T21:23:37Z"
+    },
+    {
+      "name": "Domain review",
+      "result": "Not reached",
+      "recorded_at": "2026-12-01T21:23:37Z"
+    },
+    {
+      "name": "Adversarial review",
+      "result": "Not reached",
+      "recorded_at": "2026-12-01T21:23:37Z"
+    },
+    {
+      "name": "Documentation pass",
+      "result": "Not reached",
+      "recorded_at": "2026-12-01T21:23:37Z"
+    },
+    {
+      "name": "Professional review",
+      "result": "Not reached",
+      "recorded_at": "2026-12-01T21:23:37Z"
+    },
+    {
+      "name": "Plan alignment",
+      "result": "Not reached",
+      "recorded_at": "2026-12-01T21:23:37Z"
+    },
+    {
+      "name": "PRD acceptance",
+      "result": "Not reached",
+      "recorded_at": "2026-12-01T21:23:37Z"
+    }
+  ],
+  "domains": [],
+  "findings": [],
+  "errors": [],
+  "change_kinds": {},
+  "applied": {
+    "1": 221589698,
+    "2": 3445324116,
+    "3": 968568008,
+    "4": 1604441952,
+    "5": 900296970,
+    "6": 4102106212,
+    "7": 1775963092,
+    "8": 801521457
+  },
+  "components": [
+    {
+      "files": [
+        "CLAUDE.md",
+        ".gitignore",
+        ".github/workflows/ci.yml",
+        "pyproject.toml",
+        "uv.lock"
+      ],
+      "name": "Repo config and CI"
+    },
+    {
+      "files": [
+        "docs/decisions/**",
+        "docs/plans/2026-11-29-polyglot-zombie-alignment-traceability.md"
+      ],
+      "name": "Decision and traceability docs"
+    },
+    {
+      "files": [
+        "src/savviety_instinct/parse/adapter.py",
+        "src/savviety_instinct/parse/__init__.py",
+        "src/savviety_instinct/parse/python.py",
+        "src/savviety_instinct/parse/types.py",
+        "tests/test_parse_adapter.py"
+      ],
+      "name": "Parse adapter core"
+    },
+    {
+      "files": [
+        "src/savviety_instinct/parse/typescript.py",
+        "tests/fixtures/typescript/**",
+        "tests/test_parse_typescript.py",
+        "tests/test_parse_typescript_properties.py",
+        "tests/integration/test_typescript_metrics.py"
+      ],
+      "name": "TypeScript parser"
+    },
+    {
+      "files": [
+        "src/savviety_instinct/analyze/metrics/cognitive.py",
+        "src/savviety_instinct/core/cognitive_rules/typescript.yaml",
+        "src/savviety_instinct/analyze/rules.py",
+        "tests/test_analyze_rules.py"
+      ],
+      "name": "Cognitive metrics and rules"
+    },
+    {
+      "files": [
+        "src/savviety_instinct/analyze/pipeline.py",
+        "src/savviety_instinct/analyze/persistence.py",
+        "tests/test_analyze_pipeline.py",
+        "tests/test_analyze_persistence.py"
+      ],
+      "name": "Analyze pipeline and persistence"
+    },
+    {
+      "files": [
+        "src/savviety_instinct/parse/doc_quality.py",
+        "tests/test_parse_silent_exceptions.py",
+        "tests/test_parse_doc_quality.py",
+        "tests/fixtures/python/zombie/**",
+        "tests/fixtures/typescript/zombie/**"
+      ],
+      "name": "Zombie signal parsing"
+    },
+    {
+      "files": [
+        "src/savviety_instinct/report/**",
+        "tests/test_report_zombie.py",
+        "tests/test_report_zombie_properties.py"
+      ],
+      "name": "Zombie report"
+    },
+    {
+      "files": [
+        "src/savviety_instinct/cli/app.py",
+        "tests/test_cli_version.py",
+        "src/savviety_instinct/cli/zombie.py",
+        "tests/test_cli_zombie.py"
+      ],
+      "name": "CLI"
+    },
+    {
+      "files": [
+        "src/savviety_instinct/**",
+        "tests/test_docstring_standard.py",
+        "tests/test_no_network.py",
+        "tests/test_self_audit.py"
+      ],
+      "name": "Repo-wide standards enforcement"
+    },
+    {
+      "files": [
+        "scripts/size_check.py",
+        "docs/size-check.md"
+      ],
+      "name": "Size check"
+    }
+  ],
+  "tasks": [
+    {
+      "attempts": 1,
+      "commit": "629c81ecd8673b69509f507b76a61c66332d2c18",
+      "id": 1,
+      "lane": "deep_lane",
+      "model": "opus",
+      "status": "done"
+    },
+    {
+      "attempts": 1,
+      "failure": "AMBIGUITY: The acceptance check `ls docs/decisions/ADR-0*.md | wc -l` expects 10, but there are 11 files. ADR-011, added by review fix cc59953 (F-21), records a later decision and also matches the glob. Task 2's own work is complete, and deleting ADR-011 would undo a recorded review decision, so I did not delete it. Please choose one: (a) change the Task 2 acceptance bullet so it counts only ADR-001 to ADR-010, for example `ls docs/decisions/ADR-00*.md docs/decisions/ADR-010-*.md | wc -l` prints 10, or have it require at least 10; or (b) confirm that ADR-011 should be removed or moved.",
+      "id": 2,
+      "lane": "deep_lane",
+      "model": "opus",
+      "status": "blocked"
+    }
+  ],
+  "terminal_state": "Approval required",
+  "frozen_at": "2026-12-01T21:23:37Z"
+}

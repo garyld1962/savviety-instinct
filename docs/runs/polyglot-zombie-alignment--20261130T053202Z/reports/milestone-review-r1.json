@@ -1,0 +1,93 @@
+{
+  "id": "polyglot-zombie-alignment--20261130T053202Z/milestone-review/r1",
+  "absence_claims": [
+    {
+      "claim": "No test fails when cli/zombie.py scan passes no metric rows to compute, or when it builds artifacts under a different module path.",
+      "surface": "tests/ (full suite, run against a mutant in a temp copy)"
+    },
+    {
+      "claim": "No security finding: no shell invocation, no network call in src/, no secret, no unsafe deserialization in these files.",
+      "surface": "src/savviety_instinct/cli/zombie.py, src/savviety_instinct/report/zombie.py, src/savviety_instinct/parse/typescript.py, src/savviety_instinct/parse/doc_quality.py, scripts/size_check.py"
+    }
+  ],
+  "components": [
+    "Repo config and CI",
+    "Docs and decision records",
+    "Parse adapter core and Python parser",
+    "TypeScript parser",
+    "Zombie signal extraction (doc quality and silent exceptions)",
+    "Analyze pipeline, metrics and rules",
+    "Zombie report",
+    "CLI",
+    "Package-wide standards and guards"
+  ],
+  "considered_rejected": [
+    "Security: scripts/size_check.py runs git with list arguments, fixed URLs and pinned SHAs, and never executes fetched code, so no injection path.",
+    "Security: render_rich escapes every report cell before Rich sees it and JSON output goes through json.dumps, so file names and symbols cannot inject markup.",
+    "Security: os.walk does not follow directory symlinks; a symlinked file is read and parsed only, which exposes nothing beyond what the user can already read.",
+    "Security: the regexes in doc_quality.py and typescript.py have no nested quantifiers, so no catastrophic backtracking.",
+    "Python control-flow walker rewrite (recursive to iterative): compared branch by branch with the base version and found equivalent emission order; tests/integration test_python_fixture_values_match_master passes.",
+    "observer.error(e) or subject.error(e) in a catch counts as a silent logging call: this follows the documented rule that matches on the method name whatever the receiver.",
+    "Anonymous `export default function () {}` yields no Function, and methods of a class expression get no enclosing class: the adapter is specified to project named function forms only.",
+    "Two classes with the same name in one file share one method list in _collect_classes (a nested class A inherits the top-level A's methods): rare, and it mirrors the Python adapter's existing lookup by class name.",
+    ".d.mts and .d.cts files are not skipped the way .d.ts is: a probe showed a declaration file yields no Functions and classes with zero methods, so scores do not change; only files_scanned grows.",
+    "A getter and setter on one source line share one metric join key in report/zombie.py: the line-based collision is a known, documented limit of SourceRange.",
+    "instinct zombie scans *.test.ts and __tests__ files that instinct run skips: the zombie docstring states it uses only the fixed directory skip list.",
+    "Surviving mutants not raised as findings: treating `return true` as an empty value in the TypeScript catch rule, and dropping the bare-string case from the Python silent-statement rule. Both are one-value gaps in otherwise thorough parametrized cases.",
+    "Surviving mutant not raised: removing the import-type requirement in _type_argument_start. I could not construct an input where the mutant changes the result, so it may be equivalent.",
+    "Traceability doc records 833 passed where the suite now has 841: a dated observation, not a fault.",
+    "CI actions pinned by tag rather than SHA: those lines are not part of this diff."
+  ],
+  "findings": [
+    "F-1",
+    "F-2",
+    "F-3",
+    "F-4",
+    "F-5",
+    "F-6",
+    "F-7"
+  ],
+  "inspected": [
+    "src/savviety_instinct/cli/zombie.py (whole file)",
+    "src/savviety_instinct/cli/app.py (diff)",
+    "src/savviety_instinct/report/zombie.py (whole file)",
+    "src/savviety_instinct/parse/typescript.py (whole file)",
+    "src/savviety_instinct/parse/doc_quality.py (whole file)",
+    "src/savviety_instinct/parse/_read.py (whole file)",
+    "src/savviety_instinct/parse/adapter.py (whole file)",
+    "src/savviety_instinct/parse/python.py (diff: control-flow walker rewrite compared with the base version, silent-handler and docstring helpers, _function_node)",
+    "src/savviety_instinct/parse/types.py (LOGGING_METHOD_NAMES only)",
+    "src/savviety_instinct/analyze/pipeline.py (whole file)",
+    "src/savviety_instinct/analyze/persistence.py (diff)",
+    "src/savviety_instinct/analyze/rules.py (diff)",
+    "src/savviety_instinct/analyze/metrics/cognitive.py, _resolve.py, function_length_bimodality.py, statement_count.py (diffs)",
+    "src/savviety_instinct/core/cognitive_rules/typescript.yaml",
+    "scripts/size_check.py (whole file)",
+    ".github/workflows/ci.yml, pyproject.toml, .gitignore, CLAUDE.md (diffs)",
+    "docs/size-check.md",
+    "docs/plans/2026-11-29-polyglot-zombie-alignment-traceability.md (first 50 lines)",
+    "tests/test_cli_zombie.py, tests/test_self_audit.py, tests/test_no_network.py (whole files)",
+    "tests/test_report_zombie_properties.py (whole file)",
+    "tests/test_parse_typescript_properties.py (lines 60-163)",
+    "tests/test_parse_silent_exceptions.py (lines 60-110)",
+    "Full test suite run at HEAD: 841 passed",
+    "Probe run of both adapters on hand-written edge-case sources (else with comment, overloads, class expressions, .d.mts, non-ASCII docs, catch variants)",
+    "Mutation checks in a temp copy outside the repo (22 single-line mutants of cli/zombie.py, report/zombie.py, parse/typescript.py, parse/python.py, parse/doc_quality.py, analyze/pipeline.py) against the zombie, parser, pipeline and rules tests"
+  ],
+  "not_verified": [
+    "Behaviour on Windows: the path-separator finding on cli/zombie.py scan is derived from reading the code, not from a run on Windows",
+    "Docstring-only diffs not opened: src/savviety_instinct/storage/** (_git.py, fingerprint.py, interfaces.py, run_meta.py, sqlite_store.py), config/loader.py, config/models.py, core/types.py, graph/builder.py, graph/types.py, parse/hashing.py, every package __init__.py, analyze/metrics/cyclomatic.py, identifier_quality.py, max_nesting_depth.py, median_function_length.py, npath.py, trivial_delegation_ratio.py",
+    "src/savviety_instinct/parse/types.py beyond LOGGING_METHOD_NAMES",
+    "src/savviety_instinct/parse/python.py outside the control-flow walker, silent-handler, docstring and _function_node changes",
+    "tests/fixtures/typescript/** read only through the tests that use them; dialect/typescript-types was not applied to them",
+    "tests/test_report_zombie.py, tests/test_parse_typescript.py, tests/test_parse_doc_quality.py, tests/test_parse_adapter.py, tests/test_analyze_pipeline.py, tests/test_analyze_rules.py, tests/test_cli_version.py, tests/test_docstring_standard.py, tests/integration/test_typescript_metrics.py: exercised by the suite and mutation runs, not read line by line",
+    "tests/test_analyze_persistence.py",
+    "uv.lock, docs/postmortems/index.json",
+    "scripts/size_check.py was not run (needs network)",
+    "jev-gate invariant pre-audit: skipped, the repo has no .jev-gate.toml",
+    "Performance of _collect_call_sites on very large generated files (performance is outside the breakpoint profile)"
+  ],
+  "outcome": "Needs changes",
+  "round": 1,
+  "stage": "Milestone review"
+}

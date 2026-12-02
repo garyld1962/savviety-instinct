@@ -1,4 +1,8 @@
-"""analyze/ — metric computation and pipeline orchestration (arch §5.3)."""
+"""analyze/ — metric computation and pipeline orchestration (arch §5.3).
+
+``METRICS_REGISTRY`` is a tuple rather than a discovered plugin set
+so report output order is deterministic. Serves FR-7 and FR-9.
+"""
 
 from __future__ import annotations
 

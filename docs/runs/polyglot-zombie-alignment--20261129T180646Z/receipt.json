@@ -1,0 +1,227 @@
+{
+  "schema_version": 2,
+  "run_id": "polyglot-zombie-alignment--20261129T180646Z",
+  "plan_slug": "polyglot-zombie-alignment",
+  "plan_sha": "956f55976679dd3e4f2415aa7838588e8d7dbd6ec05170b5c2450e3ace16e5ae",
+  "base_sha": "ce52f1f3f663f774cbc25279e3a726abea65fcde",
+  "repo": {
+    "root_commit": "734e6d7277ba6d93ea0fdb51ee93d76dc787d631",
+    "origin": "git@github.com:garyld1962/savviety-instinct.git"
+  },
+  "launch": {
+    "branch": "execute-plan/polyglot-zombie-alignment-20261129T165011Z",
+    "commands": {
+      "build": "uv build",
+      "defaultBranch": "master",
+      "install": "uv sync",
+      "lint": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+      "test": "uv run pytest"
+    },
+    "flags": {
+      "modelRouting": "auto"
+    }
+  },
+  "started_at": "2026-11-29T18:07:07Z",
+  "settings": {
+    "accepted_risks": [],
+    "adversarial_review": "on",
+    "fix_cycle_limit": {
+      "per_finding": 3,
+      "per_run": 20
+    },
+    "minimum_grade": "senior"
+  },
+  "stages": [
+    {
+      "name": "PRD validation",
+      "notes": "Ready (structural 0, ontology Ready, composite 0; recorded in the plan for PRD a62ecb417a98, which is unchanged)",
+      "result": "Passed",
+      "recorded_at": "2026-11-29T18:08:14Z"
+    },
+    {
+      "name": "Planning",
+      "result": "Passed",
+      "recorded_at": "2026-11-29T18:08:14Z"
+    },
+    {
+      "name": "Implementation",
+      "notes": "Parallel group failed: Task 1: AMBIGUITY: Task 1 was already done by an earlier run, so nothing was changed. Commit 629c81e on execute-plan/polyglot-zombie-alignment-20261129T165011Z has the \"Task 1 from ...\" trailer. At that commit, all 10 acceptance checks pass, uv build passes, and the full test suite passes (473 passed, both with and without coverage).\n\nThree problems with the setup:\n(1) This worktree was created from master (78edbdd), not from the run branch. It does not contain Base-SHA ce52f1f, so the trailer search against HEAD found nothing. I found the commit by searching the run branch instead.\n(2) That commit's Plan-SHA trailer is 280fd02..., not the 956f559... given for this run, so the plan changed after Task 1 was committed.\n(3) At the run branch tip (b100352), every check passes except `rg -q 'tree_sitter_typescript' CLAUDE.md`, which exits 0. That is expected, because Task 5 restores the TypeScript probe on purpose.\n\nThe worktree was left back on its own branch, with no changes.",
+      "result": "Failed",
+      "recorded_at": "2026-11-29T18:10:36Z"
+    },
+    {
+      "name": "Milestone review",
+      "result": "Not reached",
+      "recorded_at": "2026-11-29T18:10:36Z"
+    },
+    {
+      "name": "Checkpoint",
+      "result": "Not reached",
+      "recorded_at": "2026-11-29T18:10:36Z"
+    },
+    {
+      "name": "Domain review",
+      "result": "Not reached",
+      "recorded_at": "2026-11-29T18:10:36Z"
+    },
+    {
+      "name": "Adversarial review",
+      "result": "Not reached",
+      "recorded_at": "2026-11-29T18:10:36Z"
+    },
+    {
+      "name": "Documentation pass",
+      "result": "Not reached",
+      "recorded_at": "2026-11-29T18:10:36Z"
+    },
+    {
+      "name": "Professional review",
+      "result": "Not reached",
+      "recorded_at": "2026-11-29T18:10:36Z"
+    },
+    {
+      "name": "Plan alignment",
+      "result": "Not reached",
+      "recorded_at": "2026-11-29T18:10:36Z"
+    },
+    {
+      "name": "PRD acceptance",
+      "result": "Not reached",
+      "recorded_at": "2026-11-29T18:10:36Z"
+    }
+  ],
+  "domains": [],
+  "findings": [],
+  "errors": [],
+  "change_kinds": {},
+  "applied": {
+    "1": 2348267194,
+    "2": 2942951887,
+    "3": 4102039433,
+    "4": 3766273988,
+    "5": 3176418269,
+    "6": 4212016150,
+    "7": 2191047770,
+    "8": 1201054686
+  },
+  "components": [
+    {
+      "files": [
+        "CLAUDE.md",
+        ".gitignore",
+        ".github/workflows/ci.yml",
+        "pyproject.toml",
+        "uv.lock"
+      ],
+      "name": "Repo config and CI"
+    },
+    {
+      "files": [
+        "docs/decisions/**",
+        "docs/plans/2026-11-29-polyglot-zombie-alignment-traceability.md"
+      ],
+      "name": "Docs and decisions"
+    },
+    {
+      "files": [
+        "scripts/size_check.py",
+        "docs/size-check.md"
+      ],
+      "name": "Size check script"
+    },
+    {
+      "files": [
+        "src/savviety_instinct/parse/adapter.py",
+        "src/savviety_instinct/parse/__init__.py",
+        "src/savviety_instinct/parse/python.py",
+        "src/savviety_instinct/parse/types.py",
+        "tests/test_parse_adapter.py"
+      ],
+      "name": "Parse adapter and types"
+    },
+    {
+      "files": [
+        "src/savviety_instinct/parse/typescript.py",
+        "tests/fixtures/typescript/**",
+        "tests/test_parse_typescript.py",
+        "tests/test_parse_typescript_properties.py",
+        "tests/integration/test_typescript_metrics.py"
+      ],
+      "name": "TypeScript parser"
+    },
+    {
+      "files": [
+        "src/savviety_instinct/parse/doc_quality.py",
+        "tests/test_parse_silent_exceptions.py",
+        "tests/test_parse_doc_quality.py",
+        "tests/fixtures/python/zombie/**",
+        "tests/fixtures/typescript/zombie/**"
+      ],
+      "name": "Zombie parse signals"
+    },
+    {
+      "files": [
+        "src/savviety_instinct/analyze/pipeline.py",
+        "src/savviety_instinct/analyze/persistence.py",
+        "tests/test_analyze_pipeline.py",
+        "tests/test_analyze_persistence.py"
+      ],
+      "name": "Analyze pipeline and persistence"
+    },
+    {
+      "files": [
+        "src/savviety_instinct/analyze/metrics/cognitive.py",
+        "src/savviety_instinct/core/cognitive_rules/typescript.yaml",
+        "src/savviety_instinct/analyze/rules.py",
+        "tests/test_analyze_rules.py"
+      ],
+      "name": "Cognitive rules and metrics"
+    },
+    {
+      "files": [
+        "src/savviety_instinct/report/**",
+        "tests/test_report_zombie.py",
+        "tests/test_report_zombie_properties.py"
+      ],
+      "name": "Zombie report"
+    },
+    {
+      "files": [
+        "src/savviety_instinct/cli/app.py",
+        "src/savviety_instinct/cli/zombie.py",
+        "tests/test_cli_version.py",
+        "tests/test_cli_zombie.py"
+      ],
+      "name": "CLI"
+    },
+    {
+      "files": [
+        "src/savviety_instinct/**",
+        "tests/test_docstring_standard.py",
+        "tests/test_no_network.py",
+        "tests/test_self_audit.py"
+      ],
+      "name": "Package-wide standards and audits"
+    }
+  ],
+  "tasks": [
+    {
+      "attempts": 1,
+      "failure": "AMBIGUITY: Task 1 was already done by an earlier run, so nothing was changed. Commit 629c81e on execute-plan/polyglot-zombie-alignment-20261129T165011Z has the \"Task 1 from ...\" trailer. At that commit, all 10 acceptance checks pass, uv build passes, and the full test suite passes (473 passed, both with and without coverage).\n\nThree problems with the setup:\n(1) This worktree was created from master (78edbdd), not from the run branch. It does not contain Base-SHA ce52f1f, so the trailer search against HEAD found nothing. I found the commit by searching the run branch instead.\n(2) That commit's Plan-SHA trailer is 280fd02..., not the 956f559... given for this run, so the plan changed after Task 1 was committed.\n(3) At the run branch tip (b100352), every check passes except `rg -q 'tree_sitter_typescript' CLAUDE.md`, which exits 0. That is expected, because Task 5 restores the TypeScript probe on purpose.\n\nThe worktree was left back on its own branch, with no changes.",
+      "id": 1,
+      "lane": "deep_lane",
+      "model": "opus",
+      "status": "blocked"
+    },
+    {
+      "attempts": 1,
+      "commit": "cb1ba79ee1839885451bc6a8e10ea167e8cd927b",
+      "id": 2,
+      "lane": "fast_lane",
+      "model": "sonnet",
+      "status": "done"
+    }
+  ],
+  "terminal_state": "Approval required",
+  "frozen_at": "2026-11-29T18:10:36Z"
+}

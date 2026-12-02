@@ -1,0 +1,14 @@
+{
+  "run": "polyglot-zombie-alignment--20261130T102133Z",
+  "plan_file": "docs/plans/2026-11-29-polyglot-zombie-alignment.md",
+  "verdict": null,
+  "gate_state": "Exhausted",
+  "trigger": "terminal-state-not-success",
+  "mode": "lightweight",
+  "recommendations": [
+    {"id": "R-001", "target": "execute-plan-skill", "type": "tighten-gate", "summary": "A Finding whose only fix a closed decision forbids should end the run as Approval required on first report, not after three review rounds", "evidence": "receipt.json#findings.F-3.history", "actionable": true, "confidence": "high"},
+    {"id": "R-002", "target": "execute-prd-skill", "type": "add-rubric-rule", "summary": "When a plan reuses existing enum kinds for a new language, audit each consumer of those kinds for per-kind behaviour before closing the decision", "evidence": "receipt.json#findings.F-3", "actionable": false, "confidence": "medium"},
+    {"id": "R-003", "target": "plan-template", "type": "add-rubric-rule", "summary": "Split a three-milestone PRD into one plan per milestone so each adversarial review covers a smaller diff", "evidence": "six runs under docs/runs/polyglot-zombie-alignment--*", "actionable": false, "confidence": "medium"}
+  ],
+  "headline": "A Finding whose only fix a closed decision forbids should end the run as Approval required on first report"
+}

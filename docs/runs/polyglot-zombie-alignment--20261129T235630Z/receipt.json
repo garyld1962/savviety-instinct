@@ -1,0 +1,4563 @@
+{
+  "schema_version": 2,
+  "run_id": "polyglot-zombie-alignment--20261129T235630Z",
+  "plan_slug": "polyglot-zombie-alignment",
+  "plan_sha": "3bf4d40644bea27e50d8876dfb3923a350ed62c5512f6c8cda246daff35f2c42",
+  "base_sha": "ce52f1f3f663f774cbc25279e3a726abea65fcde",
+  "repo": {
+    "root_commit": "734e6d7277ba6d93ea0fdb51ee93d76dc787d631",
+    "origin": "git@github.com:garyld1962/savviety-instinct.git"
+  },
+  "launch": {
+    "branch": "execute-plan/polyglot-zombie-alignment-20261129T165011Z",
+    "commands": {
+      "build": "uv build",
+      "defaultBranch": "master",
+      "install": "uv sync",
+      "lint": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+      "test": "uv run pytest"
+    },
+    "flags": {
+      "modelRouting": "auto"
+    }
+  },
+  "started_at": "2026-11-29T23:55:34Z",
+  "settings": {
+    "accepted_risks": [],
+    "adversarial_review": "on",
+    "fix_cycle_limit": {
+      "per_finding": 3,
+      "per_run": 40
+    },
+    "minimum_grade": "senior"
+  },
+  "stages": [
+    {
+      "name": "PRD validation",
+      "notes": "Ready (structural 0, ontology Ready, composite 0; recorded in the plan for PRD a62ecb417a98, which is unchanged)",
+      "result": "Passed",
+      "recorded_at": "2026-11-29T23:56:41Z"
+    },
+    {
+      "name": "Planning",
+      "result": "Passed",
+      "recorded_at": "2026-11-29T23:56:41Z"
+    },
+    {
+      "name": "Implementation",
+      "notes": "passed in run polyglot-zombie-alignment--20261129T181124Z; this run's Checkpoint and later Stages check the commits made since",
+      "result": "Skipped",
+      "skip_reason": "passed in an earlier run",
+      "recorded_at": "2026-11-29T23:58:03Z"
+    },
+    {
+      "name": "Milestone review",
+      "notes": "passed in run polyglot-zombie-alignment--20261129T181124Z; this run's Checkpoint and later Stages check the commits made since",
+      "result": "Skipped",
+      "skip_reason": "passed in an earlier run",
+      "recorded_at": "2026-11-29T23:58:03Z"
+    },
+    {
+      "name": "Checkpoint",
+      "reports": [
+        "polyglot-zombie-alignment--20261129T235630Z/checkpoint/r1"
+      ],
+      "result": "Passed",
+      "recorded_at": "2026-11-30T00:05:54Z"
+    },
+    {
+      "domains": [
+        "concept/security",
+        "concept/correctness",
+        "concept/architecture",
+        "concept/tests",
+        "concept/performance",
+        "concept/operability",
+        "concept/resilience",
+        "concept/concurrency",
+        "concept/requirements",
+        "concept/maintainability",
+        "concept/data-integrity",
+        "concept/api-contract",
+        "dialect/python-async",
+        "dialect/typescript-types",
+        "dialect/typescript-async"
+      ],
+      "name": "Domain review",
+      "notes": "F-5 reached the per_finding fix-cycle limit (3)",
+      "reports": [
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r1",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r2",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r3",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r4"
+      ],
+      "result": "Failed",
+      "recorded_at": "2026-11-30T01:29:29Z"
+    },
+    {
+      "name": "Adversarial review",
+      "result": "Not reached",
+      "recorded_at": "2026-11-30T01:29:29Z"
+    },
+    {
+      "name": "Documentation pass",
+      "result": "Not reached",
+      "recorded_at": "2026-11-30T01:29:29Z"
+    },
+    {
+      "name": "Professional review",
+      "result": "Not reached",
+      "recorded_at": "2026-11-30T01:29:29Z"
+    },
+    {
+      "name": "Plan alignment",
+      "result": "Not reached",
+      "recorded_at": "2026-11-30T01:29:29Z"
+    },
+    {
+      "name": "PRD acceptance",
+      "result": "Not reached",
+      "recorded_at": "2026-11-30T01:29:29Z"
+    }
+  ],
+  "domains": [],
+  "findings": [
+    {
+      "evidence": "src/savviety_instinct/parse/typescript.py:985: Probe at HEAD through get_adapter: 'export const A = () => <p>Saved notes & bug reports</p>;' (.tsx), 'export type * from \"./x\";' (.ts) and 'const m = await importOriginal<typeof import(\"./x.js\")>();' (.ts) each return one ParseError 'tree-sitter parse error at L1'. analyze/pipeline.py line 82 skips a file when result.ok is false. The only TSX validity test is one fixture (tests/fixtures/typescript/component.tsx).",
+      "fingerprint": {
+        "file": "src/savviety_instinct/parse/typescript.py",
+        "rule": "untested-input-assumption",
+        "source": "concept/correctness",
+        "target": "TypeScriptAdapter.parse_source"
+      },
+      "id": "F-1",
+      "reports": [
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r1",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r2",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r3"
+      ],
+      "severity": "major",
+      "state": "Verified",
+      "summary": "Valid TypeScript and TSX is reported as a syntax error, against PZA-FR-6. instinct zombie counts the file in files_with_errors, and instinct run skips the whole file because the pipeline drops any result that is not ok.",
+      "history": [
+        {
+          "state": "Open",
+          "time": "2026-11-30T00:14:28Z",
+          "cause": "reported by polyglot-zombie-alignment--20261129T235630Z/domain-review/r1"
+        },
+        {
+          "state": "Fix claimed",
+          "time": "2026-11-30T00:20:23Z",
+          "cause": "fix committed 7221cf33e0a59e55fd18a5cd74492b75ce587c7b"
+        },
+        {
+          "state": "Open",
+          "time": "2026-11-30T00:43:52Z",
+          "cause": "reported again by polyglot-zombie-alignment--20261129T235630Z/domain-review/r2"
+        },
+        {
+          "state": "Fix claimed",
+          "time": "2026-11-30T00:45:29Z",
+          "cause": "fix committed 7221cf33e0a59e55fd18a5cd74492b75ce587c7b"
+        },
+        {
+          "state": "Open",
+          "time": "2026-11-30T01:07:15Z",
+          "cause": "reported again by polyglot-zombie-alignment--20261129T235630Z/domain-review/r3"
+        },
+        {
+          "state": "Fix claimed",
+          "time": "2026-11-30T01:11:48Z",
+          "cause": "fix committed 88020a0f7f60c62905b471c10db51ffdda3937cc"
+        },
+        {
+          "state": "Verified",
+          "time": "2026-11-30T01:29:29Z",
+          "cause": "re-checked by polyglot-zombie-alignment--20261129T235630Z/domain-review/r4: Probe at HEAD returns no ParseError for `<p>Saved notes & bug reports</p>` and `<a href=\"?a=1&b=2\">` (.tsx), `export type * from \"./x\"`, `importOriginal<typeof import(\"./x.js\")>()`, `f<typeof import(\"./x\"), string>()`, `f<typeof import(\"./x\")[\"default\"]>()` and `vi.mocked<typeof import(\"./x\")>(y)`. A real error beside a masked gap is still reported at its own line, and `a < typeof import(\"m\") > ;` stays an error. Tests test_bare_ampersand_in_jsx_text_is_not_a_syntax_error, test_export_type_star_and_typeof_import_are_not_syntax_errors and test_real_syntax_error_beside_a_grammar_gap_is_still_reported pass."
+        }
+      ]
+    },
+    {
+      "evidence": "src/savviety_instinct/parse/python.py:234: Probe at HEAD: 'def g(x): return x + x + ...' parses with 400 terms and raises RecursionError with 1000. A folder holding such a file: instinct zombie <dir> --format json exits 1, prints nothing on stdout and ends with 'RecursionError: maximum recursion depth exceeded'. cli/zombie.py scan catches only OSError from read_bytes. typescript.py _walk_cfns was made iterative for this exact case and has tests; rg 'exhaust|RecursionError' tests/ finds no Python counterpart.",
+      "fingerprint": {
+        "file": "src/savviety_instinct/parse/python.py",
+        "rule": "unhandled-partial-failure",
+        "source": "concept/resilience",
+        "target": "_collect_cfns_rec"
+      },
+      "id": "F-2",
+      "reports": [
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r1"
+      ],
+      "severity": "major",
+      "state": "Verified",
+      "summary": "One Python file with a deeply nested expression raises RecursionError in the Python adapter and aborts the whole instinct zombie scan with a traceback and exit code 1, the same code as a failed gate.",
+      "history": [
+        {
+          "state": "Open",
+          "time": "2026-11-30T00:14:28Z",
+          "cause": "reported by polyglot-zombie-alignment--20261129T235630Z/domain-review/r1"
+        },
+        {
+          "state": "Fix claimed",
+          "time": "2026-11-30T00:22:57Z",
+          "cause": "fix committed b944b393a57e422a10d352f2a211a899c1286e01"
+        },
+        {
+          "state": "Verified",
+          "time": "2026-11-30T00:44:34Z",
+          "cause": "re-checked by polyglot-zombie-alignment--20261129T235630Z/domain-review/r2: _collect_cfns_rec is gone; _walk_cfns (lines 411-434) uses an explicit stack. Sum chains of 1,000, 5,000, 10,000 and 20,000 terms parse and run every metric with no RecursionError. The new test test_python_deep_expression_does_not_exhaust_the_python_stack covers 3,000 terms. Old and new adapters give identical results on 45,251 functions."
+        }
+      ]
+    },
+    {
+      "evidence": "src/savviety_instinct/analyze/pipeline.py:110: Probe at HEAD: _discover_files with InstinctConfig(scope='personal').suppress on a tree holding node_modules/pkg/src/index.ts, .next/server/chunk.ts, src/app.ts, src/app.test.ts, src/types.d.mts and tests/test_x.py returned the five TypeScript files. config/models.py lines 90-101 list only tests, test_*.py, *_test.py, migrations, __pycache__, .venv, build, dist, conftest.py. analyze/persistence.py line 172 persists whatever _discover_files returns. AERS line 55: 'instinct run output and stored data are unchanged apart from the metric-version bump.'",
+      "fingerprint": {
+        "file": "src/savviety_instinct/analyze/pipeline.py",
+        "rule": "unchecked-caller-assumption",
+        "source": "concept/correctness",
+        "target": "_discover_files"
+      },
+      "id": "F-3",
+      "reports": [
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r1"
+      ],
+      "severity": "major",
+      "state": "Verified",
+      "summary": "instinct run now discovers every registered extension, but the default suppress list was written for Python. On a TypeScript project it analyses and stores files under node_modules and .next and does not skip test files, although AERS says instinct run output and stored data are unchanged.",
+      "history": [
+        {
+          "state": "Open",
+          "time": "2026-11-30T00:14:28Z",
+          "cause": "reported by polyglot-zombie-alignment--20261129T235630Z/domain-review/r1"
+        },
+        {
+          "state": "Fix claimed",
+          "time": "2026-11-30T00:24:39Z",
+          "cause": "fix committed 26fef6524a5a1fd57c37af304cd2769993c1643f"
+        },
+        {
+          "state": "Verified",
+          "time": "2026-11-30T00:44:34Z",
+          "cause": "re-checked by polyglot-zombie-alignment--20261129T235630Z/domain-review/r2: Probe at HEAD with the personal-scope suppress defaults: node_modules/pkg/src/index.ts, .next/server/chunk.ts, src/app.test.ts, src/a.spec.tsx and src/__tests__/a.ts are no longer returned; src/app.ts is. _is_skipped_by_default (lines 154-174) exempts .py files, and a new test checks Python discovery is unchanged."
+        }
+      ]
+    },
+    {
+      "evidence": "src/savviety_instinct/report/zombie.py:327: Probe at HEAD: a 9-line TypeScript function with four ternaries, one ?? and one || and no statements nested has cognitive complexity 6 and npath 324; the Python equivalent gives the same 324. npath.py multiplies every TERNARY by 3 and every standalone BOOLEAN_SEQUENCE by 2, and typescript.py _walk_node emits one for each ?:, &&, || and ?? in any expression. The PRD keeps the 200 threshold 'as written' as a load-bearing assumption, so this is a conflict between the requirement and the metric, not a coding slip.",
+      "fingerprint": {
+        "file": "src/savviety_instinct/report/zombie.py",
+        "rule": "silent-wrong-answer",
+        "source": "concept/correctness",
+        "target": "_score_function"
+      },
+      "id": "F-4",
+      "reports": [
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r1",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r2",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r3"
+      ],
+      "severity": "major",
+      "state": "Verified",
+      "summary": "The black-hole rule trips on npath > 200 alone, and the NPATH approximation passes 200 for short straight-line functions, so they are listed as hotspots with the hint 'Split it: its complexity or path count is beyond review'.",
+      "history": [
+        {
+          "state": "Open",
+          "time": "2026-11-30T00:14:28Z",
+          "cause": "reported by polyglot-zombie-alignment--20261129T235630Z/domain-review/r1"
+        },
+        {
+          "state": "Fix claimed",
+          "time": "2026-11-30T00:46:50Z",
+          "cause": "fix committed a529110d2c2e003acded0e36331d4130a596d14a"
+        },
+        {
+          "state": "Open",
+          "time": "2026-11-30T01:07:15Z",
+          "cause": "reported again by polyglot-zombie-alignment--20261129T235630Z/domain-review/r3"
+        },
+        {
+          "state": "Fix claimed",
+          "time": "2026-11-30T01:13:26Z",
+          "cause": "fix committed 527d0ca34e779427cf579f871cdba6ef2487ef3d"
+        },
+        {
+          "state": "Verified",
+          "time": "2026-11-30T01:29:29Z",
+          "cause": "re-checked by polyglot-zombie-alignment--20261129T235630Z/domain-review/r4: _score_function sets npath_only when NPATH trips without cognitive complexity (line 372) and _hotspot swaps in _NPATH_ONLY_HINT (lines 401-403), so the hint no longer says such a Function is beyond review. The rule itself still trips on NPATH alone, as PZA-FR-8 writes it, and NPATH_THRESHOLD documents that. test_black_hole_hint_does_not_call_an_npath_only_function_beyond_review passes."
+        }
+      ]
+    },
+    {
+      "evidence": "docs/size-check.md:15: docs/size-check.md line 15: 'requests 3c7baaa05ab4aa49cc819ce3a819d260de19c157 overlap=8 FAIL'; the traceability file marks criterion 23 FAIL. The document states that weights, ceilings, ranking and the check were left unchanged per the plan's Size check decision. The script was not re-run in this review.",
+      "fingerprint": {
+        "file": "docs/size-check.md",
+        "rule": "partial-delivery",
+        "source": "concept/requirements",
+        "target": "PZA-FR-14"
+      },
+      "id": "F-5",
+      "reports": [
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r1",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r2",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r3",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r4"
+      ],
+      "severity": "major",
+      "state": "Unresolved",
+      "summary": "PZA-FR-14 is not met: on requests, 8 of the top 10 Hotspots are among the 10 largest Functions, where the requirement allows at most 5. The PRD's success signal names this check.",
+      "history": [
+        {
+          "state": "Open",
+          "time": "2026-11-30T00:14:41Z",
+          "cause": "reported by polyglot-zombie-alignment--20261129T235630Z/domain-review/r1"
+        },
+        {
+          "state": "Fix claimed",
+          "time": "2026-11-30T00:47:40Z",
+          "cause": "fix committed 954d8623cc5cae1ef27501d31c7163b06cc7c719"
+        },
+        {
+          "state": "Open",
+          "time": "2026-11-30T01:07:15Z",
+          "cause": "reported again by polyglot-zombie-alignment--20261129T235630Z/domain-review/r3"
+        },
+        {
+          "state": "Unresolved",
+          "time": "2026-11-30T01:29:29Z",
+          "cause": "Exhausted"
+        }
+      ]
+    },
+    {
+      "evidence": "src/savviety_instinct/parse/python.py:240: Docstring lines 239-241: 'a condition's boolean operators come after the chain ... so it is a contract'. Code lines 262-268 walk the condition before the elif/else loop at 272. Probe at HEAD: 'if a and b: ... elif a or b: ... else: ...' yields [if, boolean_sequence, elif, else].",
+      "fingerprint": {
+        "file": "src/savviety_instinct/parse/python.py",
+        "rule": "stale-doc-comment",
+        "source": "concept/maintainability",
+        "target": "_collect_cfns_rec"
+      },
+      "id": "F-6",
+      "reports": [
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r1"
+      ],
+      "severity": "major",
+      "state": "Verified",
+      "summary": "The docstring added in this diff says a condition's boolean operators come after the if/elif/else chain and calls that layout a contract. The code emits them straight after the IF, before ELIF and ELSE.",
+      "history": [
+        {
+          "state": "Open",
+          "time": "2026-11-30T00:14:41Z",
+          "cause": "reported by polyglot-zombie-alignment--20261129T235630Z/domain-review/r1"
+        },
+        {
+          "state": "Fix claimed",
+          "time": "2026-11-30T00:22:57Z",
+          "cause": "fix committed b944b393a57e422a10d352f2a211a899c1286e01"
+        },
+        {
+          "state": "Verified",
+          "time": "2026-11-30T00:44:34Z",
+          "cause": "re-checked by polyglot-zombie-alignment--20261129T235630Z/domain-review/r2: The function and its docstring are gone. The _walk_if docstring (lines 303-318) now says the order is IF, the IF condition's control flow, then ELIF and ELSE. Probe: 'if a and b: ... elif a or b: ... else: ...' yields [if, boolean_sequence, elif, else], which matches, and a new test pins it."
+        }
+      ]
+    },
+    {
+      "evidence": "scripts/size_check.py:82: Line 82: 'Exit code 1 is accepted because no --fail-above gate is passed'; line 91: 'check=True'. cli/zombie.py run_zombie raises Exit(1) only when fail_above is given, so exit 1 here can only be a crash, which check=True turns into CalledProcessError.",
+      "fingerprint": {
+        "file": "scripts/size_check.py",
+        "rule": "stale-doc-comment",
+        "source": "concept/maintainability",
+        "target": "hotspot_keys"
+      },
+      "id": "F-7",
+      "reports": [
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r1"
+      ],
+      "severity": "major",
+      "state": "Verified",
+      "summary": "The docstring says exit code 1 is accepted, but the call uses check=True, which raises on any non-zero exit.",
+      "history": [
+        {
+          "state": "Open",
+          "time": "2026-11-30T00:14:41Z",
+          "cause": "reported by polyglot-zombie-alignment--20261129T235630Z/domain-review/r1"
+        },
+        {
+          "state": "Fix claimed",
+          "time": "2026-11-30T00:26:03Z",
+          "cause": "fix committed 9d16954f64331a3b5f2131adfd0110e8cedb0bd4"
+        },
+        {
+          "state": "Verified",
+          "time": "2026-11-30T00:44:34Z",
+          "cause": "re-checked by polyglot-zombie-alignment--20261129T235630Z/domain-review/r2: Docstring lines 82-86 now say a successful scan always exits 0 and check=True raises on any non-zero exit; the call at line 91-96 uses check=True."
+        }
+      ]
+    },
+    {
+      "evidence": "src/savviety_instinct/parse/typescript.py:847: Docstring lines 847-849: 'only module level and class bodies yield Functions'. Probe at HEAD: 'describe(\"x\", () => { const helper = (a) => {...}; function setup() {...} }); const o = { m() { return 1; } };' yields Functions helper, setup and m. The loop at lines 854-865 only stops descending when _build_function returns a Function.",
+      "fingerprint": {
+        "file": "src/savviety_instinct/parse/typescript.py",
+        "rule": "stale-doc-comment",
+        "source": "concept/maintainability",
+        "target": "_collect_functions"
+      },
+      "id": "F-8",
+      "reports": [
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r1"
+      ],
+      "severity": "major",
+      "state": "Verified",
+      "summary": "The docstring says only module level and class bodies yield Functions. The walk also descends into anything that is not itself a Function, so named functions inside a module-level anonymous callback and methods of an object literal become Functions.",
+      "history": [
+        {
+          "state": "Open",
+          "time": "2026-11-30T00:14:41Z",
+          "cause": "reported by polyglot-zombie-alignment--20261129T235630Z/domain-review/r1"
+        },
+        {
+          "state": "Fix claimed",
+          "time": "2026-11-30T00:20:23Z",
+          "cause": "fix committed 7221cf33e0a59e55fd18a5cd74492b75ce587c7b"
+        },
+        {
+          "state": "Verified",
+          "time": "2026-11-30T00:44:34Z",
+          "cause": "re-checked by polyglot-zombie-alignment--20261129T235630Z/domain-review/r2: The docstring now says the walk passes through anonymous callbacks and object literals, so a named function inside a module-level callback and an object-literal method each become a Function. Probe: the earlier describe(...) sample yields helper, setup and m and no 'inner', as described."
+        }
+      ]
+    },
+    {
+      "evidence": "src/savviety_instinct/report/zombie.py:338: Probe at HEAD: a file with 'def load(path): return read(path)' and one three-statement function scores zombie_index 15 with ravioli_bimodal eligible 1, tripped 1, score 1.0. function_length_bimodality._calibration marks n below 30 as Confidence.LOW; _numeric at line 242 drops the confidence.",
+      "fingerprint": {
+        "file": "src/savviety_instinct/report/zombie.py",
+        "rule": "silent-wrong-answer",
+        "source": "concept/correctness",
+        "target": "_file_trips"
+      },
+      "id": "F-9",
+      "reports": [
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r1",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r2",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r3",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r4"
+      ],
+      "severity": "minor",
+      "state": "Recorded",
+      "summary": "The ravioli and bimodal rule reads the metric value and ignores its confidence, so a tiny file trips the sub-score on a value the metric itself marks LOW.",
+      "history": [
+        {
+          "state": "Recorded",
+          "time": "2026-11-30T00:14:41Z",
+          "cause": "reported by polyglot-zombie-alignment--20261129T235630Z/domain-review/r1"
+        }
+      ]
+    },
+    {
+      "evidence": "src/savviety_instinct/parse/doc_quality.py:175: _WORD at line 39 matches only [A-Za-z]; _is_parrot returns True when no words remain. Probe at HEAD: a Python docstring and a JSDoc block holding one Russian sentence both give doc_quality parrot.",
+      "fingerprint": {
+        "file": "src/savviety_instinct/parse/doc_quality.py",
+        "rule": "untested-input-assumption",
+        "source": "concept/correctness",
+        "target": "_words"
+      },
+      "id": "F-10",
+      "reports": [
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r1",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r2",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r3",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r4"
+      ],
+      "severity": "minor",
+      "state": "Recorded",
+      "summary": "Words are matched with an ASCII-only pattern, so a doc written in a non-Latin script has no words left and is classed PARROT.",
+      "history": [
+        {
+          "state": "Recorded",
+          "time": "2026-11-30T00:14:41Z",
+          "cause": "reported by polyglot-zombie-alignment--20261129T235630Z/domain-review/r1"
+        }
+      ]
+    },
+    {
+      "evidence": "src/savviety_instinct/parse/typescript.py:290: Probe at HEAD: 'function h(x) { switch (x) { case 1: if (x) {} break; default: break } }' gives control flow [match, case[if], case] and npath 1. npath.py _leaf_npath returns 1 for any kind other than FOR, WHILE, TERNARY, COMPREHENSION and BOOLEAN_SEQUENCE.",
+      "fingerprint": {
+        "file": "src/savviety_instinct/parse/typescript.py",
+        "rule": "silent-wrong-answer",
+        "source": "concept/correctness",
+        "target": "_walk_switch"
+      },
+      "id": "F-11",
+      "reports": [
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r1",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r2",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r3",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r4"
+      ],
+      "severity": "minor",
+      "state": "Recorded",
+      "summary": "A switch is mapped to MATCH and CASE, which npath.py scores as 1 without reading the arm bodies. Control flow inside switch arms adds nothing to NPATH, so a switch-heavy function cannot trip the npath half of the black-hole rule.",
+      "history": [
+        {
+          "state": "Recorded",
+          "time": "2026-11-30T00:14:53Z",
+          "cause": "reported by polyglot-zombie-alignment--20261129T235630Z/domain-review/r1"
+        }
+      ]
+    },
+    {
+      "evidence": "src/savviety_instinct/parse/typescript.py:795: Line 795 accepts only identifier and property_identifier names; a #name is a private_property_identifier. Probe at HEAD: 'class A { #p = () => { const q = () => 1; } }' yields no Function for #p and a Function 'A.q'. Class-expression methods ('const K = class { run() {} }') likewise come out as 'run' with no class scope.",
+      "fingerprint": {
+        "file": "src/savviety_instinct/parse/typescript.py",
+        "rule": "untested-input-assumption",
+        "source": "concept/correctness",
+        "target": "_function_target"
+      },
+      "id": "F-12",
+      "reports": [
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r1",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r2",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r3",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r4"
+      ],
+      "severity": "minor",
+      "state": "Recorded",
+      "summary": "An arrow function assigned to a #private class field is not a Function, and because it is not, the walk descends into it and promotes a named function nested inside it to a method of the class.",
+      "history": [
+        {
+          "state": "Recorded",
+          "time": "2026-11-30T00:14:53Z",
+          "cause": "reported by polyglot-zombie-alignment--20261129T235630Z/domain-review/r1"
+        }
+      ]
+    },
+    {
+      "evidence": "src/savviety_instinct/parse/typescript.py:743: Probe at HEAD: '// eslint-disable-next-line' above 'function a()' and '// TODO' above 'function b()' both give doc_quality reasoned; a plain /* */ block gives missing. Lines 743-745 accept every comment that starts with //.",
+      "fingerprint": {
+        "file": "src/savviety_instinct/parse/typescript.py",
+        "rule": "silent-wrong-answer",
+        "source": "concept/correctness",
+        "target": "_leading_doc"
+      },
+      "id": "F-13",
+      "reports": [
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r1",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r2",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r3",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r4"
+      ],
+      "severity": "minor",
+      "state": "Recorded",
+      "summary": "Any run of // comments directly above a declaration is taken as its doc comment, so a lint directive or a TODO makes an undocumented function REASONED and hides it from the undocumented-complexity sub-score.",
+      "history": [
+        {
+          "state": "Recorded",
+          "time": "2026-11-30T00:14:53Z",
+          "cause": "reported by polyglot-zombie-alignment--20261129T235630Z/domain-review/r1"
+        }
+      ]
+    },
+    {
+      "evidence": "src/savviety_instinct/cli/zombie.py:126: Line 123 parses under rel (as_posix); line 126 calls build_artifacts(Path(rel), result), and pipeline.py line 183 stores str(source_path) as the module's file_path. report/zombie.py line 502 looks up by_file.get(r.file_path, {}) and treats a miss as not tripped. Found by reading; not run on Windows.",
+      "fingerprint": {
+        "file": "src/savviety_instinct/cli/zombie.py",
+        "rule": "silent-wrong-answer",
+        "source": "concept/correctness",
+        "target": "scan"
+      },
+      "id": "F-14",
+      "reports": [
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r1",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r2",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r3",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r4"
+      ],
+      "severity": "minor",
+      "state": "Recorded",
+      "summary": "The MODULE artifact is built from Path(rel), whose string form uses the platform separator, while the parse result keeps the forward-slash path. On Windows the two differ for any file in a subfolder, so the per-file metric lookup misses and the ravioli/bimodal sub-score can never trip there.",
+      "history": [
+        {
+          "state": "Recorded",
+          "time": "2026-11-30T00:14:53Z",
+          "cause": "reported by polyglot-zombie-alignment--20261129T235630Z/domain-review/r1"
+        }
+      ]
+    },
+    {
+      "evidence": "src/savviety_instinct/cli/zombie.py:75: cli/zombie.py lines 33-47 (SKIP_DIRS, _LANGUAGE_OF_EXTENSION) and 75-98 against analyze/pipeline.py lines 110-133 (registered_extensions, suppress globs). The probe for _discover_files returned node_modules and .next files that discover prunes. scan (lines 117-129) also repeats the parse-then-metrics loop of pipeline._iter_metrics.",
+      "fingerprint": {
+        "file": "src/savviety_instinct/cli/zombie.py",
+        "rule": "parallel-implementation",
+        "source": "concept/architecture",
+        "target": "discover"
+      },
+      "id": "F-15",
+      "reports": [
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r1",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r2",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r3",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r4"
+      ],
+      "severity": "minor",
+      "state": "Recorded",
+      "summary": "The zombie scan has its own file discovery and its own hard-coded extension-to-language table beside analyze/pipeline.py _discover_files and the adapter registry. The two walks already differ in what they skip, and a newly registered adapter would be picked up by one and not the other.",
+      "history": [
+        {
+          "state": "Recorded",
+          "time": "2026-11-30T00:14:53Z",
+          "cause": "reported by polyglot-zombie-alignment--20261129T235630Z/domain-review/r1"
+        }
+      ]
+    },
+    {
+      "evidence": "src/savviety_instinct/cli/zombie.py:131: Line 131 prints '[skipped] {unreadable} unreadable file(s)'; to_json emits only 'files_with_errors': N; render_rich prints '<n> with errors'.",
+      "fingerprint": {
+        "file": "src/savviety_instinct/cli/zombie.py",
+        "rule": "log-missing-identifier",
+        "source": "concept/operability",
+        "target": "scan"
+      },
+      "id": "F-16",
+      "reports": [
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r1",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r2",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r3",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r4"
+      ],
+      "severity": "minor",
+      "state": "Recorded",
+      "summary": "Skipped and errored files are reported as counts only. Neither stderr nor the JSON says which file was unreadable or which files had parse errors, so a user cannot find them without a separate script.",
+      "history": [
+        {
+          "state": "Recorded",
+          "time": "2026-11-30T00:15:07Z",
+          "cause": "reported by polyglot-zombie-alignment--20261129T235630Z/domain-review/r1"
+        }
+      ]
+    },
+    {
+      "evidence": "src/savviety_instinct/parse/typescript.py:938: Lines 938-942: min((r for r in ranges if r[0] <= node.start_byte < r[1]), ...) runs once per call_expression over every Function range. No measurement was taken; the cost matters only for large generated files.",
+      "fingerprint": {
+        "file": "src/savviety_instinct/parse/typescript.py",
+        "rule": "hidden-quadratic-work",
+        "source": "concept/performance",
+        "target": "_collect_call_sites"
+      },
+      "id": "F-17",
+      "reports": [
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r1",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r2",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r3",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r4"
+      ],
+      "severity": "minor",
+      "state": "Recorded",
+      "summary": "Each call site scans the full list of Function byte ranges to find its enclosing Function, so parse time grows with calls times Functions per file.",
+      "history": [
+        {
+          "state": "Recorded",
+          "time": "2026-11-30T00:15:07Z",
+          "cause": "reported by polyglot-zombie-alignment--20261129T235630Z/domain-review/r1"
+        }
+      ]
+    },
+    {
+      "evidence": "src/savviety_instinct/parse/typescript.py:971: AST search over changed .py files for functions without a docstring lists TypeScriptAdapter.__init__ at line 971.",
+      "fingerprint": {
+        "file": "src/savviety_instinct/parse/typescript.py",
+        "rule": "missing-doc-comment",
+        "source": "concept/maintainability",
+        "target": "TypeScriptAdapter.__init__"
+      },
+      "id": "F-18",
+      "reports": [
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r1",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r2",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r3",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r4"
+      ],
+      "severity": "minor",
+      "state": "Recorded",
+      "summary": "The constructor added in this diff has no docstring; the Python standard requires one on every method.",
+      "history": [
+        {
+          "state": "Recorded",
+          "time": "2026-11-30T00:15:07Z",
+          "cause": "reported by polyglot-zombie-alignment--20261129T235630Z/domain-review/r1"
+        }
+      ]
+    },
+    {
+      "evidence": "src/savviety_instinct/cli/zombie.py:85: AST search over changed .py files for functions without a docstring lists discover.wanted at line 85.",
+      "fingerprint": {
+        "file": "src/savviety_instinct/cli/zombie.py",
+        "rule": "missing-doc-comment",
+        "source": "concept/maintainability",
+        "target": "discover.wanted"
+      },
+      "id": "F-19",
+      "reports": [
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r1",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r2",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r3",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r4"
+      ],
+      "severity": "minor",
+      "state": "Recorded",
+      "summary": "The nested function added in this diff has no docstring.",
+      "history": [
+        {
+          "state": "Recorded",
+          "time": "2026-11-30T00:15:07Z",
+          "cause": "reported by polyglot-zombie-alignment--20261129T235630Z/domain-review/r1; target not in the symbol list"
+        }
+      ]
+    },
+    {
+      "evidence": "src/savviety_instinct/cli/zombie.py:36: Lines 33-48: SKIP_DIRS, _LANGUAGES and _LANGUAGE_OF_EXTENSION are each followed by a docstring; _HEURISTIC_NOTE at line 36 is not.",
+      "fingerprint": {
+        "file": "src/savviety_instinct/cli/zombie.py",
+        "rule": "missing-doc-comment",
+        "source": "concept/maintainability",
+        "target": "_HEURISTIC_NOTE"
+      },
+      "id": "F-20",
+      "reports": [
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r1",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r2",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r3",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r4"
+      ],
+      "severity": "minor",
+      "state": "Recorded",
+      "summary": "The module constant added in this diff has no doc comment; the neighbouring constants each have one.",
+      "history": [
+        {
+          "state": "Recorded",
+          "time": "2026-11-30T00:15:07Z",
+          "cause": "reported by polyglot-zombie-alignment--20261129T235630Z/domain-review/r1; target not in the symbol list"
+        }
+      ]
+    },
+    {
+      "evidence": "src/savviety_instinct/parse/python.py:903: AST search over changed .py files for functions without a docstring lists _collect_classes at line 903; the diff adds the class_body, doc and doc_quality lines inside it.",
+      "fingerprint": {
+        "file": "src/savviety_instinct/parse/python.py",
+        "rule": "missing-doc-comment",
+        "source": "concept/maintainability",
+        "target": "_collect_classes"
+      },
+      "id": "F-21",
+      "reports": [
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r1",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r2",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r3",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r4"
+      ],
+      "severity": "minor",
+      "state": "Recorded",
+      "summary": "This diff changed the function to compute doc quality for each class, and it still has no docstring.",
+      "history": [
+        {
+          "state": "Recorded",
+          "time": "2026-11-30T00:15:07Z",
+          "cause": "reported by polyglot-zombie-alignment--20261129T235630Z/domain-review/r1"
+        }
+      ]
+    },
+    {
+      "evidence": "src/savviety_instinct/cli/zombie.py:87: Probe at HEAD: a folder with a.py, d.mts and e.d.mts reports files_scanned 3; _discover_files returned src/types.d.mts. The PRD names only *.d.ts, and declaration files yield no Functions, so the effect is limited to the file count.",
+      "fingerprint": {
+        "file": "src/savviety_instinct/cli/zombie.py",
+        "rule": "boundary-value",
+        "source": "concept/correctness",
+        "target": "discover.wanted"
+      },
+      "id": "F-22",
+      "reports": [
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r1",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r2",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r3",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r4"
+      ],
+      "severity": "nit",
+      "state": "Recorded",
+      "summary": "Only names ending .d.ts are skipped as declaration files; .d.mts and .d.cts declaration files are scanned and counted in files_scanned. analyze/pipeline.py _is_source_file has the same check.",
+      "history": [
+        {
+          "state": "Recorded",
+          "time": "2026-11-30T00:15:07Z",
+          "cause": "reported by polyglot-zombie-alignment--20261129T235630Z/domain-review/r1; target not in the symbol list"
+        }
+      ]
+    },
+    {
+      "evidence": "src/savviety_instinct/cli/zombie.py:228: Line 228: scan(path, str(path) if str(path) != \"\" else \".\", ...). str(Path(\"\")) is \".\", and 'src/' becomes 'src' (the self-audit run prints \"scan_root\": \"src\"). AERS line 117: 'scan_root echoes the argument as typed.'",
+      "fingerprint": {
+        "file": "src/savviety_instinct/cli/zombie.py",
+        "rule": "api-contract-other",
+        "source": "concept/api-contract",
+        "target": "run_zombie"
+      },
+      "id": "F-23",
+      "reports": [
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r1",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r2",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r3",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r4"
+      ],
+      "severity": "nit",
+      "state": "Recorded",
+      "summary": "scan_root is str(path), which normalises the argument, while AERS says it echoes the argument as typed. The guard for an empty string can never be true.",
+      "history": [
+        {
+          "state": "Recorded",
+          "time": "2026-11-30T00:15:17Z",
+          "cause": "reported by polyglot-zombie-alignment--20261129T235630Z/domain-review/r1"
+        }
+      ]
+    },
+    {
+      "evidence": "scripts/size_check.py:62: Lines 69-74: subprocess.run([\"git\", \"-C\", str(dest), *args], check=True) with no timeout argument.",
+      "fingerprint": {
+        "file": "scripts/size_check.py",
+        "rule": "missing-timeout",
+        "source": "concept/resilience",
+        "target": "fetch"
+      },
+      "id": "F-24",
+      "reports": [
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r1",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r2",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r3",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r4"
+      ],
+      "severity": "nit",
+      "state": "Recorded",
+      "summary": "The git fetch from GitHub runs with no timeout, so a stalled connection hangs the script.",
+      "history": [
+        {
+          "state": "Recorded",
+          "time": "2026-11-30T00:15:17Z",
+          "cause": "reported by polyglot-zombie-alignment--20261129T235630Z/domain-review/r1"
+        }
+      ]
+    },
+    {
+      "evidence": ".github/workflows/ci.yml:18: Diff: '- run: uv run ruff check .' replaced by '- run: uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src'. scripts/size_check.py is added in the same diff.",
+      "fingerprint": {
+        "file": ".github/workflows/ci.yml",
+        "rule": "operability-other",
+        "source": "concept/operability",
+        "target": "uv run ruff check src tests"
+      },
+      "id": "F-25",
+      "reports": [
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r1",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r2",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r3",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r4"
+      ],
+      "severity": "nit",
+      "state": "Recorded",
+      "summary": "CI lint was narrowed from the whole repository to src and tests, so the new scripts/size_check.py is neither linted nor type-checked in CI.",
+      "history": [
+        {
+          "state": "Recorded",
+          "time": "2026-11-30T00:15:17Z",
+          "cause": "reported by polyglot-zombie-alignment--20261129T235630Z/domain-review/r1"
+        }
+      ]
+    },
+    {
+      "evidence": "src/savviety_instinct/parse/typescript.py:960: Probe at HEAD, each in its own process: 'function g(x){ return x + x + ... }' and the Python equivalent parse at 10,000 and 20,000 terms and exit 139 at 50,000. faulthandler for the Python case shows the fault in parse/python.py line 183 (_sexp, str(node), code from before this diff); typescript.py lines 960 and 1024 make the same str(node) call. Reproduced through the adapter, not through the CLI.",
+      "fingerprint": {
+        "file": "src/savviety_instinct/parse/typescript.py",
+        "rule": "unhandled-partial-failure",
+        "source": "concept/resilience",
+        "target": "_build_function"
+      },
+      "id": "F-26",
+      "reports": [
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r2",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r3",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r4"
+      ],
+      "severity": "nit",
+      "state": "Recorded",
+      "summary": "One file holding a single expression nested about 50,000 levels deep kills the process with a segmentation fault, so the whole scan dies with no message naming the file. The Python stack fix does not cover this: the crash is in tree-sitter's native str(node), which recurses in C. Such a file is very unlikely outside generated code.",
+      "history": [
+        {
+          "state": "Recorded",
+          "time": "2026-11-30T00:43:52Z",
+          "cause": "reported by polyglot-zombie-alignment--20261129T235630Z/domain-review/r2"
+        }
+      ]
+    },
+    {
+      "evidence": "src/savviety_instinct/cli/zombie.py:106: Line 32: 'from savviety_instinct.analyze.pipeline import SKIP_DIRS' at module top; lines 109-112 still import METRICS_REGISTRY, build_artifacts, get_adapter and compute inside scan. Probe: after 'import savviety_instinct.cli.zombie', sys.modules holds tree_sitter, tree_sitter_typescript and sqlalchemy. --help is unaffected because cli/app.py imports cli/zombie.py inside zombie_cmd (line 233).",
+      "fingerprint": {
+        "file": "src/savviety_instinct/cli/zombie.py",
+        "rule": "stale-doc-comment",
+        "source": "concept/maintainability",
+        "target": "scan"
+      },
+      "id": "F-27",
+      "reports": [
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r2",
+        "polyglot-zombie-alignment--20261129T235630Z/domain-review/r3"
+      ],
+      "severity": "major",
+      "state": "Verified",
+      "summary": "The scan docstring says its imports are local because the analysis layers load tree-sitter, which --help does not need. The fix for the shared skip list added a module-level import of analyze.pipeline, so those layers now load when cli/zombie.py is imported and the stated reason no longer holds.",
+      "history": [
+        {
+          "state": "Recorded",
+          "time": "2026-11-30T00:44:00Z",
+          "cause": "reported by polyglot-zombie-alignment--20261129T235630Z/domain-review/r2"
+        },
+        {
+          "state": "Open",
+          "time": "2026-11-30T01:07:15Z",
+          "cause": "severity raised to major by polyglot-zombie-alignment--20261129T235630Z/domain-review/r3"
+        },
+        {
+          "state": "Fix claimed",
+          "time": "2026-11-30T01:14:22Z",
+          "cause": "fix committed 75dcfc2284e179e9460f85428c079fe47cff2fe4"
+        },
+        {
+          "state": "Verified",
+          "time": "2026-11-30T01:29:29Z",
+          "cause": "re-checked by polyglot-zombie-alignment--20261129T235630Z/domain-review/r4: All imports are at module top (lines 32-36), scan has no local imports, and its docstring (lines 104-109) no longer gives a reason for them. cli/app.py still imports cli/zombie.py inside zombie_cmd, so --help does not load it."
+        }
+      ],
+      "raised": [
+        {
+          "from": "nit",
+          "report": "polyglot-zombie-alignment--20261129T235630Z/domain-review/r3"
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "change_kinds": {
+    ".github/workflows/ci.yml": "other",
+    ".gitignore": "other",
+    "CLAUDE.md": "other",
+    "docs/decisions/ADR-001-name.md": "other",
+    "docs/decisions/ADR-002-mvp-boundary.md": "other",
+    "docs/decisions/ADR-003-primary-user.md": "other",
+    "docs/decisions/ADR-004-pattern-store-source-of-truth.md": "other",
+    "docs/decisions/ADR-005-privacy-and-network-policy.md": "other",
+    "docs/decisions/ADR-006-llm-verdict-cache-key.md": "other",
+    "docs/decisions/ADR-007-retention-defaults.md": "other",
+    "docs/decisions/ADR-008-scope-defaults-by-repo-type.md": "other",
+    "docs/decisions/ADR-009-terminology-disambiguation.md": "other",
+    "docs/decisions/ADR-010-storage-model.md": "other",
+    "docs/decisions/INDEX.md": "other",
+    "docs/plans/2026-11-29-polyglot-zombie-alignment-traceability.md": "other",
+    "docs/plans/2026-11-29-polyglot-zombie-alignment.md": "other",
+    "docs/postmortems/index.json": "other",
+    "docs/runs/polyglot-zombie-alignment--20261129T165011Z/receipt.json": "other",
+    "docs/runs/polyglot-zombie-alignment--20261129T165011Z/receipt.md": "other",
+    "docs/runs/polyglot-zombie-alignment--20261129T165011Z/reports/milestone-review-r1.json": "other",
+    "docs/runs/polyglot-zombie-alignment--20261129T165011Z/reports/milestone-review-r2.json": "other",
+    "docs/runs/polyglot-zombie-alignment--20261129T165011Z/reports/milestone-review-r3.json": "other",
+    "docs/runs/polyglot-zombie-alignment--20261129T165011Z/reports/milestone-review-r4.json": "other",
+    "docs/runs/polyglot-zombie-alignment--20261129T180646Z/receipt.json": "other",
+    "docs/runs/polyglot-zombie-alignment--20261129T180646Z/receipt.md": "other",
+    "docs/runs/polyglot-zombie-alignment--20261129T181124Z/postmortem.json": "other",
+    "docs/runs/polyglot-zombie-alignment--20261129T181124Z/postmortem.md": "other",
+    "docs/runs/polyglot-zombie-alignment--20261129T181124Z/receipt.json": "other",
+    "docs/runs/polyglot-zombie-alignment--20261129T181124Z/receipt.md": "other",
+    "docs/runs/polyglot-zombie-alignment--20261129T181124Z/reports/checkpoint-r1.json": "other",
+    "docs/runs/polyglot-zombie-alignment--20261129T181124Z/reports/domain-review-r1.json": "other",
+    "docs/runs/polyglot-zombie-alignment--20261129T181124Z/reports/milestone-review-r1.json": "other",
+    "docs/runs/polyglot-zombie-alignment--20261129T181124Z/reports/milestone-review-r2.json": "other",
+    "docs/runs/polyglot-zombie-alignment--20261129T181124Z/reports/milestone-review-r3.json": "other",
+    "docs/runs/polyglot-zombie-alignment--20261129T181124Z/reports/milestone-review-r4.json": "other",
+    "docs/runs/polyglot-zombie-alignment--20261129T181124Z/reports/milestone-review-r5.json": "other",
+    "docs/runs/polyglot-zombie-alignment--20261129T181124Z/reports/milestone-review-r6.json": "other",
+    "docs/size-check.md": "other",
+    "pyproject.toml": "other",
+    "scripts/size_check.py": "code",
+    "src/savviety_instinct/__init__.py": "code",
+    "src/savviety_instinct/analyze/__init__.py": "code",
+    "src/savviety_instinct/analyze/metrics/__init__.py": "code",
+    "src/savviety_instinct/analyze/metrics/_resolve.py": "code",
+    "src/savviety_instinct/analyze/metrics/cognitive.py": "code",
+    "src/savviety_instinct/analyze/metrics/cyclomatic.py": "code",
+    "src/savviety_instinct/analyze/metrics/function_length_bimodality.py": "code",
+    "src/savviety_instinct/analyze/metrics/identifier_quality.py": "code",
+    "src/savviety_instinct/analyze/metrics/max_nesting_depth.py": "code",
+    "src/savviety_instinct/analyze/metrics/median_function_length.py": "code",
+    "src/savviety_instinct/analyze/metrics/npath.py": "code",
+    "src/savviety_instinct/analyze/metrics/statement_count.py": "code",
+    "src/savviety_instinct/analyze/metrics/trivial_delegation_ratio.py": "code",
+    "src/savviety_instinct/analyze/persistence.py": "code",
+    "src/savviety_instinct/analyze/pipeline.py": "code",
+    "src/savviety_instinct/analyze/rules.py": "code",
+    "src/savviety_instinct/cli/__init__.py": "code",
+    "src/savviety_instinct/cli/app.py": "code",
+    "src/savviety_instinct/cli/zombie.py": "code",
+    "src/savviety_instinct/config/__init__.py": "code",
+    "src/savviety_instinct/config/loader.py": "code",
+    "src/savviety_instinct/config/models.py": "code",
+    "src/savviety_instinct/core/__init__.py": "code",
+    "src/savviety_instinct/core/cognitive_rules/__init__.py": "code",
+    "src/savviety_instinct/core/cognitive_rules/typescript.yaml": "other",
+    "src/savviety_instinct/core/types.py": "code",
+    "src/savviety_instinct/curate/__init__.py": "code",
+    "src/savviety_instinct/graph/__init__.py": "code",
+    "src/savviety_instinct/graph/builder.py": "code",
+    "src/savviety_instinct/graph/types.py": "code",
+    "src/savviety_instinct/llm/__init__.py": "code",
+    "src/savviety_instinct/mcp/__init__.py": "code",
+    "src/savviety_instinct/parse/__init__.py": "code",
+    "src/savviety_instinct/parse/_read.py": "code",
+    "src/savviety_instinct/parse/adapter.py": "code",
+    "src/savviety_instinct/parse/doc_quality.py": "code",
+    "src/savviety_instinct/parse/hashing.py": "code",
+    "src/savviety_instinct/parse/python.py": "code",
+    "src/savviety_instinct/parse/types.py": "code",
+    "src/savviety_instinct/parse/typescript.py": "code",
+    "src/savviety_instinct/patterns/__init__.py": "code",
+    "src/savviety_instinct/report/__init__.py": "code",
+    "src/savviety_instinct/report/zombie.py": "code",
+    "src/savviety_instinct/storage/__init__.py": "code",
+    "src/savviety_instinct/storage/_git.py": "code",
+    "src/savviety_instinct/storage/fingerprint.py": "code",
+    "src/savviety_instinct/storage/interfaces.py": "code",
+    "src/savviety_instinct/storage/run_meta.py": "code",
+    "src/savviety_instinct/storage/sqlite_store.py": "code",
+    "src/savviety_instinct/suggest/__init__.py": "code",
+    "tests/fixtures/typescript/component.tsx": "code",
+    "tests/fixtures/typescript/conditions.ts": "code",
+    "tests/fixtures/typescript/delegation.ts": "code",
+    "tests/fixtures/typescript/flow.ts": "code",
+    "tests/fixtures/typescript/forms.ts": "code",
+    "tests/fixtures/typescript/malformed.ts": "code",
+    "tests/fixtures/typescript/names.ts": "code",
+    "tests/fixtures/typescript/nesting.ts": "code",
+    "tests/fixtures/typescript/shapes_a.ts": "code",
+    "tests/fixtures/typescript/shapes_b.ts": "code",
+    "tests/fixtures/typescript/types.d.ts": "code",
+    "tests/integration/test_typescript_metrics.py": "code",
+    "tests/test_analyze_pipeline.py": "code",
+    "tests/test_analyze_rules.py": "code",
+    "tests/test_cli_version.py": "code",
+    "tests/test_cli_zombie.py": "code",
+    "tests/test_docstring_standard.py": "code",
+    "tests/test_no_network.py": "code",
+    "tests/test_parse_adapter.py": "code",
+    "tests/test_parse_doc_quality.py": "code",
+    "tests/test_parse_silent_exceptions.py": "code",
+    "tests/test_parse_typescript.py": "code",
+    "tests/test_parse_typescript_properties.py": "code",
+    "tests/test_report_zombie.py": "code",
+    "tests/test_report_zombie_properties.py": "code",
+    "tests/test_self_audit.py": "code",
+    "uv.lock": "other",
+    "tests/fixtures/typescript/grammar_gaps/jsx_text.tsx": "code",
+    "tests/fixtures/typescript/grammar_gaps/type_forms.ts": "code"
+  },
+  "applied": {
+    "1": 1293656910,
+    "2": 2819430925,
+    "3": 2602570099,
+    "4": 1520023532,
+    "5": 3315671451,
+    "6": 35436798,
+    "7": 1103416986,
+    "8": 58954435,
+    "9": 2763442978,
+    "10": 20345332,
+    "11": 3874437065,
+    "12": 1311508419,
+    "13": 3046368246,
+    "14": 4238327260,
+    "15": 714297460,
+    "16": 989186396,
+    "17": 3740180413,
+    "18": 2316040813,
+    "19": 1460248022,
+    "20": 3414418217,
+    "21": 2485599741,
+    "22": 3193265190,
+    "23": 613040777,
+    "24": 3330860974,
+    "25": 1803394414,
+    "26": 2021332330,
+    "27": 2537195963,
+    "28": 2661627990,
+    "29": 738333180,
+    "30": 517180724,
+    "31": 3411258693,
+    "32": 4262418159,
+    "33": 1146979976,
+    "34": 4164717153,
+    "35": 521938464,
+    "36": 182436448,
+    "37": 2980504444,
+    "38": 2583153565,
+    "39": 3621957923,
+    "40": 3184109440,
+    "41": 3013465238,
+    "42": 1439343476,
+    "43": 1524308135,
+    "44": 4284637732,
+    "45": 3603604084,
+    "46": 253396890,
+    "47": 2633141005,
+    "48": 4022551168,
+    "49": 3223474540,
+    "50": 2909181615,
+    "51": 2702442056,
+    "52": 2888620363,
+    "53": 1786377645,
+    "54": 3406159190,
+    "55": 1521009296,
+    "56": 3227139383,
+    "57": 2608175318,
+    "58": 260547100,
+    "59": 2193511092,
+    "60": 1132679250,
+    "61": 3438326696,
+    "62": 2849737199,
+    "63": 4222137856,
+    "64": 914836910,
+    "65": 3108025810,
+    "66": 2943798245,
+    "67": 2927832298,
+    "68": 1211685212,
+    "69": 1098048634,
+    "70": 3996279313,
+    "71": 3907601987,
+    "72": 412459485,
+    "73": 1260326867,
+    "74": 2983398265,
+    "75": 871913331,
+    "76": 1433839549,
+    "77": 827186052,
+    "78": 2071911110,
+    "79": 2431030288,
+    "80": 821332549,
+    "81": 2639455835,
+    "82": 3723419749,
+    "83": 3364309848,
+    "84": 2156687517,
+    "85": 502447921,
+    "86": 3669101560,
+    "87": 3256866431,
+    "88": 1175179769,
+    "89": 2208552095,
+    "90": 558354761,
+    "91": 3354319409,
+    "92": 309951336,
+    "93": 4079045149,
+    "94": 858222899,
+    "95": 1014544922,
+    "96": 820996070,
+    "97": 1205150656,
+    "98": 2594103900,
+    "99": 2538107162,
+    "100": 697400918,
+    "101": 1145597578,
+    "102": 1865683513,
+    "103": 462546294,
+    "104": 4286937738,
+    "105": 605754302,
+    "106": 71249010,
+    "107": 3425493846,
+    "108": 2237265138,
+    "109": 2027548446,
+    "110": 1713811743,
+    "111": 1371141367,
+    "112": 3748000399,
+    "113": 2681932982,
+    "114": 3525320242,
+    "115": 859376070,
+    "116": 2283159394,
+    "117": 1121282590,
+    "118": 265686370,
+    "119": 2884808190,
+    "120": 2201037146,
+    "121": 3305563929,
+    "122": 363078442,
+    "123": 2231220692,
+    "124": 2443354188,
+    "125": 297247666,
+    "126": 4160078494,
+    "127": 2762783610,
+    "128": 2787483848,
+    "129": 316187113,
+    "130": 1796264237,
+    "131": 1431953747,
+    "132": 495169249,
+    "133": 3286931555,
+    "134": 3657229397,
+    "135": 1240283275,
+    "136": 2529642385,
+    "137": 1992114955,
+    "138": 1262639597,
+    "139": 1529408723,
+    "140": 744589219,
+    "141": 3861971265,
+    "142": 3068203607,
+    "143": 1429001865,
+    "144": 4194708059,
+    "145": 6118753,
+    "146": 3740375207,
+    "147": 4024913755,
+    "148": 2199703749,
+    "149": 2842257647,
+    "150": 2391645193,
+    "151": 1967600440,
+    "152": 2918876996,
+    "153": 1823889630
+  },
+  "components": [
+    {
+      "files": [
+        "CLAUDE.md",
+        ".gitignore",
+        ".github/workflows/ci.yml",
+        "pyproject.toml",
+        "uv.lock"
+      ],
+      "name": "Repo config, CI, and dependencies"
+    },
+    {
+      "files": [
+        "docs/decisions/**",
+        "docs/size-check.md",
+        "docs/plans/2026-11-29-polyglot-zombie-alignment-traceability.md"
+      ],
+      "name": "Documentation and decision records"
+    },
+    {
+      "files": [
+        "scripts/size_check.py"
+      ],
+      "name": "Size check script"
+    },
+    {
+      "files": [
+        "src/savviety_instinct/parse/adapter.py",
+        "src/savviety_instinct/parse/__init__.py",
+        "src/savviety_instinct/parse/python.py",
+        "src/savviety_instinct/parse/types.py",
+        "src/savviety_instinct/parse/doc_quality.py",
+        "tests/test_parse_adapter.py",
+        "tests/test_parse_silent_exceptions.py",
+        "tests/test_parse_doc_quality.py"
+      ],
+      "name": "Parse adapter core and Python parser"
+    },
+    {
+      "files": [
+        "src/savviety_instinct/parse/typescript.py",
+        "tests/fixtures/typescript/**",
+        "tests/test_parse_typescript.py",
+        "tests/test_parse_typescript_properties.py",
+        "tests/integration/test_typescript_metrics.py"
+      ],
+      "name": "TypeScript parser"
+    },
+    {
+      "files": [
+        "src/savviety_instinct/analyze/metrics/cognitive.py",
+        "src/savviety_instinct/analyze/pipeline.py",
+        "src/savviety_instinct/analyze/persistence.py",
+        "src/savviety_instinct/analyze/rules.py",
+        "src/savviety_instinct/core/cognitive_rules/typescript.yaml",
+        "tests/test_analyze_pipeline.py",
+        "tests/test_analyze_persistence.py",
+        "tests/test_analyze_rules.py"
+      ],
+      "name": "Analysis pipeline, metrics, and rules"
+    },
+    {
+      "files": [
+        "src/savviety_instinct/report/**",
+        "tests/test_report_zombie.py",
+        "tests/test_report_zombie_properties.py",
+        "tests/fixtures/python/zombie/**",
+        "tests/fixtures/typescript/zombie/**"
+      ],
+      "name": "Zombie report"
+    },
+    {
+      "files": [
+        "src/savviety_instinct/cli/app.py",
+        "src/savviety_instinct/cli/zombie.py",
+        "tests/test_cli_version.py",
+        "tests/test_cli_zombie.py"
+      ],
+      "name": "CLI"
+    },
+    {
+      "files": [
+        "src/savviety_instinct/**",
+        "tests/test_docstring_standard.py",
+        "tests/test_no_network.py",
+        "tests/test_self_audit.py"
+      ],
+      "name": "Package-wide standards and guard tests"
+    }
+  ],
+  "tasks": [
+    {
+      "attempts": 1,
+      "commit": "629c81ecd8673b69509f507b76a61c66332d2c18",
+      "id": 1,
+      "lane": "deep_lane",
+      "model": "opus",
+      "status": "done"
+    },
+    {
+      "attempts": 1,
+      "commit": "702b1394a3c11f3283fc7bee8a7bcbdd78055ae2",
+      "id": 2,
+      "lane": "deep_lane",
+      "model": "opus",
+      "status": "done"
+    },
+    {
+      "attempts": 1,
+      "commit": "0adb264",
+      "id": 3,
+      "lane": "fast_lane",
+      "model": "sonnet",
+      "status": "done"
+    },
+    {
+      "attempts": 1,
+      "commit": "12ae2d3",
+      "id": 4,
+      "lane": "deep_lane",
+      "model": "opus",
+      "status": "done"
+    },
+    {
+      "attempts": 1,
+      "commit": "0eb6346f041960f4fa332cf009c603d9214b8c10",
+      "id": 5,
+      "lane": "deep_lane",
+      "model": "opus",
+      "status": "done"
+    },
+    {
+      "attempts": 1,
+      "commit": "fe5f9bbb064669c49970b0603c9bec0c7c6f2187",
+      "id": 6,
+      "lane": "deep_lane",
+      "model": "opus",
+      "status": "done"
+    },
+    {
+      "attempts": 1,
+      "commit": "ce7619c9d4249553ce972ef238683028dbaceb9e",
+      "id": 7,
+      "lane": "deep_lane",
+      "model": "opus",
+      "status": "done"
+    },
+    {
+      "attempts": 1,
+      "commit": "b09f2dda2996bc28996af15f7d050031f337f213",
+      "id": 8,
+      "lane": "deep_lane",
+      "model": "opus",
+      "status": "done"
+    },
+    {
+      "attempts": 1,
+      "commit": "718558b",
+      "id": 9,
+      "lane": "deep_lane",
+      "model": "opus",
+      "status": "done"
+    },
+    {
+      "attempts": 1,
+      "commit": "b6925caa8d3d712df78bc93efb1d205b42438d72",
+      "id": 10,
+      "lane": "deep_lane",
+      "model": "opus",
+      "status": "done"
+    },
+    {
+      "attempts": 1,
+      "commit": "3db072e96956c0d6fc3f51d263a9c3598961d8ba",
+      "id": 11,
+      "lane": "deep_lane",
+      "model": "opus",
+      "status": "done"
+    },
+    {
+      "attempts": 1,
+      "commit": "fe0fa69",
+      "id": 12,
+      "lane": "fast_lane",
+      "model": "sonnet",
+      "status": "done"
+    },
+    {
+      "attempts": 1,
+      "commit": "3f197c5",
+      "id": 13,
+      "lane": "deep_lane",
+      "model": "opus",
+      "status": "done"
+    },
+    {
+      "attempts": 1,
+      "commit": "bdbb019",
+      "id": 14,
+      "lane": "deep_lane",
+      "model": "opus",
+      "status": "done"
+    },
+    {
+      "attempts": 1,
+      "commit": "54e84e4",
+      "id": 15,
+      "lane": "deep_lane",
+      "model": "opus",
+      "status": "done"
+    }
+  ],
+  "doc_standards": {
+    "scripts/size_check.py": "python",
+    "src/savviety_instinct/__init__.py": "python",
+    "src/savviety_instinct/analyze/__init__.py": "python",
+    "src/savviety_instinct/analyze/metrics/__init__.py": "python",
+    "src/savviety_instinct/analyze/metrics/_resolve.py": "python",
+    "src/savviety_instinct/analyze/metrics/cognitive.py": "python",
+    "src/savviety_instinct/analyze/metrics/cyclomatic.py": "python",
+    "src/savviety_instinct/analyze/metrics/function_length_bimodality.py": "python",
+    "src/savviety_instinct/analyze/metrics/identifier_quality.py": "python",
+    "src/savviety_instinct/analyze/metrics/max_nesting_depth.py": "python",
+    "src/savviety_instinct/analyze/metrics/median_function_length.py": "python",
+    "src/savviety_instinct/analyze/metrics/npath.py": "python",
+    "src/savviety_instinct/analyze/metrics/statement_count.py": "python",
+    "src/savviety_instinct/analyze/metrics/trivial_delegation_ratio.py": "python",
+    "src/savviety_instinct/analyze/persistence.py": "python",
+    "src/savviety_instinct/analyze/pipeline.py": "python",
+    "src/savviety_instinct/analyze/rules.py": "python",
+    "src/savviety_instinct/cli/__init__.py": "python",
+    "src/savviety_instinct/cli/app.py": "python",
+    "src/savviety_instinct/cli/zombie.py": "python",
+    "src/savviety_instinct/config/__init__.py": "python",
+    "src/savviety_instinct/config/loader.py": "python",
+    "src/savviety_instinct/config/models.py": "python",
+    "src/savviety_instinct/core/__init__.py": "python",
+    "src/savviety_instinct/core/cognitive_rules/__init__.py": "python",
+    "src/savviety_instinct/core/types.py": "python",
+    "src/savviety_instinct/curate/__init__.py": "python",
+    "src/savviety_instinct/graph/__init__.py": "python",
+    "src/savviety_instinct/graph/builder.py": "python",
+    "src/savviety_instinct/graph/types.py": "python",
+    "src/savviety_instinct/llm/__init__.py": "python",
+    "src/savviety_instinct/mcp/__init__.py": "python",
+    "src/savviety_instinct/parse/__init__.py": "python",
+    "src/savviety_instinct/parse/_read.py": "python",
+    "src/savviety_instinct/parse/adapter.py": "python",
+    "src/savviety_instinct/parse/doc_quality.py": "python",
+    "src/savviety_instinct/parse/hashing.py": "python",
+    "src/savviety_instinct/parse/python.py": "python",
+    "src/savviety_instinct/parse/types.py": "python",
+    "src/savviety_instinct/parse/typescript.py": "python",
+    "src/savviety_instinct/patterns/__init__.py": "python",
+    "src/savviety_instinct/report/__init__.py": "python",
+    "src/savviety_instinct/report/zombie.py": "python",
+    "src/savviety_instinct/storage/__init__.py": "python",
+    "src/savviety_instinct/storage/_git.py": "python",
+    "src/savviety_instinct/storage/fingerprint.py": "python",
+    "src/savviety_instinct/storage/interfaces.py": "python",
+    "src/savviety_instinct/storage/run_meta.py": "python",
+    "src/savviety_instinct/storage/sqlite_store.py": "python",
+    "src/savviety_instinct/suggest/__init__.py": "python",
+    "tests/fixtures/typescript/component.tsx": "typescript",
+    "tests/fixtures/typescript/conditions.ts": "typescript",
+    "tests/fixtures/typescript/delegation.ts": "typescript",
+    "tests/fixtures/typescript/flow.ts": "typescript",
+    "tests/fixtures/typescript/forms.ts": "typescript",
+    "tests/fixtures/typescript/malformed.ts": "typescript",
+    "tests/fixtures/typescript/names.ts": "typescript",
+    "tests/fixtures/typescript/nesting.ts": "typescript",
+    "tests/fixtures/typescript/shapes_a.ts": "typescript",
+    "tests/fixtures/typescript/shapes_b.ts": "typescript",
+    "tests/fixtures/typescript/types.d.ts": "typescript",
+    "tests/integration/test_typescript_metrics.py": "python",
+    "tests/test_analyze_pipeline.py": "python",
+    "tests/test_analyze_rules.py": "python",
+    "tests/test_cli_version.py": "python",
+    "tests/test_cli_zombie.py": "python",
+    "tests/test_docstring_standard.py": "python",
+    "tests/test_no_network.py": "python",
+    "tests/test_parse_adapter.py": "python",
+    "tests/test_parse_doc_quality.py": "python",
+    "tests/test_parse_silent_exceptions.py": "python",
+    "tests/test_parse_typescript.py": "python",
+    "tests/test_parse_typescript_properties.py": "python",
+    "tests/test_report_zombie.py": "python",
+    "tests/test_report_zombie_properties.py": "python",
+    "tests/test_self_audit.py": "python",
+    "tests/fixtures/typescript/grammar_gaps/jsx_text.tsx": "typescript",
+    "tests/fixtures/typescript/grammar_gaps/type_forms.ts": "typescript"
+  },
+  "evidence": [
+    {
+      "at": "checkpoint:r1",
+      "checks": [
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 1
+        },
+        {
+          "command": "uv run instinct --version",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 1
+        },
+        {
+          "command": "uv run pytest tests/test_cli_version.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 1
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 1
+        },
+        {
+          "command": "uv build",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 1
+        },
+        {
+          "command": "git ls-files --error-unmatch CLAUDE.md",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 1
+        },
+        {
+          "command": "rg -q '^default_branch: master$' CLAUDE.md",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 1
+        },
+        {
+          "command": "`rg -n '\\bFR-[0-9]+' CLAUDE.md | rg -v 'PZA-FR-[0-9]+'` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 1
+        },
+        {
+          "command": "rg -q 'mypy src' .github/workflows/ci.yml && rg -q 'ruff format --check' .github/workflows/ci.yml && rg -q 'instinct --version' .github/workflows/ci.yml && rg -q 'uv build' .github/workflows/ci.yml",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 1
+        },
+        {
+          "command": "test -f docs/decisions/INDEX.md",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 2
+        },
+        {
+          "command": "`ls docs/decisions/ADR-0*.md | wc -l` prints `10`",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 2
+        },
+        {
+          "command": "for n in 001 002 003 004 005 006 007 008 009 010; do rg -q \"ADR-$n\" docs/decisions/INDEX.md || exit 1; done",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 2
+        },
+        {
+          "command": "git diff --quiet master -- docs/01-locked-decisions.md docs/02-prd.md docs/03-executive-summary.md docs/04-architecture-spec.md docs/05-metric-catalog.md",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 2
+        },
+        {
+          "command": "uv run pytest tests/test_parse_adapter.py tests/test_analyze_pipeline.py tests/test_analyze_persistence.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 3
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 3
+        },
+        {
+          "command": "`rg -n 'PYTHON_ADAPTER' src/savviety_instinct/analyze` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 3
+        },
+        {
+          "command": "`rg -c 'def _module_ast_hash' src/savviety_instinct | wc -l` prints `1`",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 3
+        },
+        {
+          "command": "uv run python -c \"from savviety_instinct.parse.adapter import get_adapter; assert get_adapter('.py').language.value == 'python'\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 3
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 3
+        },
+        {
+          "command": "uv run pytest tests/test_docstring_standard.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 4
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 4
+        },
+        {
+          "command": "rg -q '\\[inferred\\]' src/savviety_instinct",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 4
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 4
+        },
+        {
+          "command": "uv run instinct --version",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 4
+        },
+        {
+          "command": "uv run python -c \"import tree_sitter, tree_sitter_python, tree_sitter_typescript; from tree_sitter import Language, Parser; Parser(Language(tree_sitter_python.language())); Parser(Language(tree_sitter_typescript.language_typescript())); Parser(Language(tree_sitter_typescript.language_tsx()))\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 5
+        },
+        {
+          "command": "rg -q 'language_tsx' CLAUDE.md",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 5
+        },
+        {
+          "command": "rg -q 'tree_sitter_typescript' .github/workflows/ci.yml",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 5
+        },
+        {
+          "command": "rg -q '\"tree-sitter>=0.22,<0.24\"' pyproject.toml && rg -q '\"tree-sitter-python==0.23.\\*\"' pyproject.toml",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 5
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 5
+        },
+        {
+          "command": "uv build",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 5
+        },
+        {
+          "command": "uv run pytest tests/test_analyze_rules.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 6
+        },
+        {
+          "command": "uv run python -c \"from savviety_instinct.analyze.rules import load_cognitive_rules; from savviety_instinct.core.types import Language; from savviety_instinct.parse.types import ControlFlowNodeKind; r = load_cognitive_rules(Language.TYPESCRIPT); assert set(r.increments) == set(ControlFlowNodeKind)\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 6
+        },
+        {
+          "command": "git diff --quiet master -- src/savviety_instinct/core/cognitive_rules/python.yaml",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 6
+        },
+        {
+          "command": "uv run python -c \"from savviety_instinct.parse.types import ControlFlowNodeKind; assert len(ControlFlowNodeKind) == 12\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 6
+        },
+        {
+          "command": "uv run pytest tests/test_parse_typescript.py tests/test_parse_adapter.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 7
+        },
+        {
+          "command": "uv run python -c \"from savviety_instinct.parse.adapter import get_adapter; a = {e: get_adapter(e) for e in ('.ts', '.mts', '.cts', '.tsx')}; assert a['.ts'].name == a['.mts'].name == a['.cts'].name == 'typescript'; assert a['.tsx'].name == 'tsx'; assert all(x.language.value == 'typescript' for x in a.values())\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 7
+        },
+        {
+          "command": "`uv run python -c \"from savviety_instinct.parse.adapter import get_adapter; get_adapter('.js')\"` exits non-zero",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 7
+        },
+        {
+          "command": "`rg -n 'import subprocess|from subprocess|shutil\\.which' src/savviety_instinct/parse/typescript.py` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 7
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 7
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 7
+        },
+        {
+          "command": "uv run pytest tests/test_parse_typescript_properties.py tests/integration/test_typescript_metrics.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 8
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 8
+        },
+        {
+          "command": "`git diff master -- src/savviety_instinct/analyze/metrics | rg '^[+-]\\s+version: str'` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 8
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 8
+        },
+        {
+          "command": "`uv run python scripts/size_check.py --list | wc -l` prints `3`",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 9
+        },
+        {
+          "command": "`uv run python scripts/size_check.py --list | rg -c '^(requests|click|httpx) [0-9a-f]{40}$'` prints `3`",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 9
+        },
+        {
+          "command": "`rg -n 'size_check' src tests` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 9
+        },
+        {
+          "command": "uv run pytest tests/test_parse_silent_exceptions.py tests/test_parse_doc_quality.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 10
+        },
+        {
+          "command": "uv run python -c \"from savviety_instinct.parse.types import DocQualityKind; assert [k.value for k in DocQualityKind] == ['missing', 'parrot', 'reasoned']\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 10
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 10
+        },
+        {
+          "command": "`git diff master -- src/savviety_instinct/analyze/metrics | rg '^[+-]\\s+version: str'` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 10
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 10
+        },
+        {
+          "command": "uv run pytest tests/test_report_zombie.py tests/test_report_zombie_properties.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 11
+        },
+        {
+          "command": "`rg -n 'tree_sitter|import time|datetime|import socket|open\\(' src/savviety_instinct/report` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 11
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 11
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 11
+        },
+        {
+          "command": "uv run pytest tests/test_cli_zombie.py tests/test_no_network.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 12
+        },
+        {
+          "command": "uv run instinct zombie tests/fixtures --format json | uv run python -c \"import json, sys; d = json.load(sys.stdin); assert list(d)[:6] == ['tool_version', 'scan_root', 'languages', 'heuristic', 'zombie_index', 'band']; assert len(d['sub_scores']) == 5; assert d['scan_root'] == 'tests/fixtures'\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 12
+        },
+        {
+          "command": "a=$(uv run instinct zombie tests/fixtures --format json | sha256sum); b=$(uv run instinct zombie tests/fixtures --format json | sha256sum); test \"$a\" = \"$b\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 12
+        },
+        {
+          "command": "d=$(mktemp -d); uv run instinct zombie \"$d\" && { uv run instinct zombie \"$d\" --fail-above 100; test $? -eq 1; }",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 12
+        },
+        {
+          "command": "uv run instinct zombie /nonexistent-path-for-instinct",
+          "exit_code": 2,
+          "expected_exit": 2,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 12
+        },
+        {
+          "command": "uv run instinct run --help",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 12
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 12
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 12
+        },
+        {
+          "command": "uv run instinct zombie src/ --fail-above 19",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 13
+        },
+        {
+          "command": "uv run pytest tests/test_docstring_standard.py tests/test_self_audit.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 13
+        },
+        {
+          "command": "rg -q 'instinct zombie src/ --fail-above 19' .github/workflows/ci.yml",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 13
+        },
+        {
+          "command": "uv run pytest tests/test_report_zombie.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 13
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 13
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 13
+        },
+        {
+          "command": "test -f docs/size-check.md",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 14
+        },
+        {
+          "command": "`rg -c '^.*(requests|click|httpx) [0-9a-f]{40} overlap=[0-9]+ (PASS|FAIL)' docs/size-check.md` prints `3`",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 14
+        },
+        {
+          "command": "`uv run python scripts/size_check.py --list | wc -l` prints `3`",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 14
+        },
+        {
+          "command": "`rg -n 'size_check' src tests` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 14
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 15
+        },
+        {
+          "command": "uv build",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 15
+        },
+        {
+          "command": "uv run pytest",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 15
+        },
+        {
+          "command": "uv run python -c \"import tree_sitter, tree_sitter_python, tree_sitter_typescript; from tree_sitter import Language, Parser; Parser(Language(tree_sitter_python.language())); Parser(Language(tree_sitter_typescript.language_typescript())); Parser(Language(tree_sitter_typescript.language_tsx()))\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 15
+        },
+        {
+          "command": "uv run instinct --version",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 15
+        },
+        {
+          "command": "uv run instinct zombie src/ --fail-above 19",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 15
+        },
+        {
+          "command": "git diff --quiet master -- src/savviety_instinct/storage/migrations",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 15
+        },
+        {
+          "command": "git diff --quiet master -- docs/01-locked-decisions.md docs/02-prd.md docs/03-executive-summary.md docs/04-architecture-spec.md docs/05-metric-catalog.md",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 15
+        },
+        {
+          "command": "`git diff master -- src/savviety_instinct/analyze/metrics | rg '^[+-]\\s+version: str'` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 15
+        },
+        {
+          "command": "`rg -n 'import (httpx|requests|aiohttp)|urllib\\.request' src/savviety_instinct` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 15
+        },
+        {
+          "command": "`rg -c '^\\| ' docs/plans/2026-11-29-polyglot-zombie-alignment-traceability.md` prints a number of at least `29`",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 15
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "lint",
+          "status": "passed"
+        },
+        {
+          "command": "uv build",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "build",
+          "status": "passed"
+        },
+        {
+          "command": "uv run pytest",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "test",
+          "status": "passed"
+        }
+      ],
+      "commit": "3e679b20f60840570a473f2b1ea8f672b7500c6b",
+      "dirty": false,
+      "passed": true
+    },
+    {
+      "at": "checkpoint:domain-review:r2",
+      "checks": [
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 1
+        },
+        {
+          "command": "uv run instinct --version",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 1
+        },
+        {
+          "command": "uv run pytest tests/test_cli_version.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 1
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 1
+        },
+        {
+          "command": "uv build",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 1
+        },
+        {
+          "command": "git ls-files --error-unmatch CLAUDE.md",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 1
+        },
+        {
+          "command": "rg -q '^default_branch: master$' CLAUDE.md",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 1
+        },
+        {
+          "command": "`rg -n '\\bFR-[0-9]+' CLAUDE.md | rg -v 'PZA-FR-[0-9]+'` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 1
+        },
+        {
+          "command": "rg -q 'mypy src' .github/workflows/ci.yml && rg -q 'ruff format --check' .github/workflows/ci.yml && rg -q 'instinct --version' .github/workflows/ci.yml && rg -q 'uv build' .github/workflows/ci.yml",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 1
+        },
+        {
+          "command": "test -f docs/decisions/INDEX.md",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 2
+        },
+        {
+          "command": "`ls docs/decisions/ADR-0*.md | wc -l` prints `10`",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 2
+        },
+        {
+          "command": "for n in 001 002 003 004 005 006 007 008 009 010; do rg -q \"ADR-$n\" docs/decisions/INDEX.md || exit 1; done",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 2
+        },
+        {
+          "command": "git diff --quiet master -- docs/01-locked-decisions.md docs/02-prd.md docs/03-executive-summary.md docs/04-architecture-spec.md docs/05-metric-catalog.md",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 2
+        },
+        {
+          "command": "uv run pytest tests/test_parse_adapter.py tests/test_analyze_pipeline.py tests/test_analyze_persistence.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 3
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 3
+        },
+        {
+          "command": "`rg -n 'PYTHON_ADAPTER' src/savviety_instinct/analyze` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 3
+        },
+        {
+          "command": "`rg -c 'def _module_ast_hash' src/savviety_instinct | wc -l` prints `1`",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 3
+        },
+        {
+          "command": "uv run python -c \"from savviety_instinct.parse.adapter import get_adapter; assert get_adapter('.py').language.value == 'python'\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 3
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 3
+        },
+        {
+          "command": "uv run pytest tests/test_docstring_standard.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 4
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 4
+        },
+        {
+          "command": "rg -q '\\[inferred\\]' src/savviety_instinct",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 4
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 4
+        },
+        {
+          "command": "uv run instinct --version",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 4
+        },
+        {
+          "command": "uv run python -c \"import tree_sitter, tree_sitter_python, tree_sitter_typescript; from tree_sitter import Language, Parser; Parser(Language(tree_sitter_python.language())); Parser(Language(tree_sitter_typescript.language_typescript())); Parser(Language(tree_sitter_typescript.language_tsx()))\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 5
+        },
+        {
+          "command": "rg -q 'language_tsx' CLAUDE.md",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 5
+        },
+        {
+          "command": "rg -q 'tree_sitter_typescript' .github/workflows/ci.yml",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 5
+        },
+        {
+          "command": "rg -q '\"tree-sitter>=0.22,<0.24\"' pyproject.toml && rg -q '\"tree-sitter-python==0.23.\\*\"' pyproject.toml",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 5
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 5
+        },
+        {
+          "command": "uv build",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 5
+        },
+        {
+          "command": "uv run pytest tests/test_analyze_rules.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 6
+        },
+        {
+          "command": "uv run python -c \"from savviety_instinct.analyze.rules import load_cognitive_rules; from savviety_instinct.core.types import Language; from savviety_instinct.parse.types import ControlFlowNodeKind; r = load_cognitive_rules(Language.TYPESCRIPT); assert set(r.increments) == set(ControlFlowNodeKind)\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 6
+        },
+        {
+          "command": "git diff --quiet master -- src/savviety_instinct/core/cognitive_rules/python.yaml",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 6
+        },
+        {
+          "command": "uv run python -c \"from savviety_instinct.parse.types import ControlFlowNodeKind; assert len(ControlFlowNodeKind) == 12\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 6
+        },
+        {
+          "command": "uv run pytest tests/test_parse_typescript.py tests/test_parse_adapter.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 7
+        },
+        {
+          "command": "uv run python -c \"from savviety_instinct.parse.adapter import get_adapter; a = {e: get_adapter(e) for e in ('.ts', '.mts', '.cts', '.tsx')}; assert a['.ts'].name == a['.mts'].name == a['.cts'].name == 'typescript'; assert a['.tsx'].name == 'tsx'; assert all(x.language.value == 'typescript' for x in a.values())\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 7
+        },
+        {
+          "command": "`uv run python -c \"from savviety_instinct.parse.adapter import get_adapter; get_adapter('.js')\"` exits non-zero",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 7
+        },
+        {
+          "command": "`rg -n 'import subprocess|from subprocess|shutil\\.which' src/savviety_instinct/parse/typescript.py` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 7
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 7
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 7
+        },
+        {
+          "command": "uv run pytest tests/test_parse_typescript_properties.py tests/integration/test_typescript_metrics.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 8
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 8
+        },
+        {
+          "command": "`git diff master -- src/savviety_instinct/analyze/metrics | rg '^[+-]\\s+version: str'` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 8
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 8
+        },
+        {
+          "command": "`uv run python scripts/size_check.py --list | wc -l` prints `3`",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 9
+        },
+        {
+          "command": "`uv run python scripts/size_check.py --list | rg -c '^(requests|click|httpx) [0-9a-f]{40}$'` prints `3`",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 9
+        },
+        {
+          "command": "`rg -n 'size_check' src tests` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 9
+        },
+        {
+          "command": "uv run pytest tests/test_parse_silent_exceptions.py tests/test_parse_doc_quality.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 10
+        },
+        {
+          "command": "uv run python -c \"from savviety_instinct.parse.types import DocQualityKind; assert [k.value for k in DocQualityKind] == ['missing', 'parrot', 'reasoned']\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 10
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 10
+        },
+        {
+          "command": "`git diff master -- src/savviety_instinct/analyze/metrics | rg '^[+-]\\s+version: str'` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 10
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 10
+        },
+        {
+          "command": "uv run pytest tests/test_report_zombie.py tests/test_report_zombie_properties.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 11
+        },
+        {
+          "command": "`rg -n 'tree_sitter|import time|datetime|import socket|open\\(' src/savviety_instinct/report` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 11
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 11
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 11
+        },
+        {
+          "command": "uv run pytest tests/test_cli_zombie.py tests/test_no_network.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 12
+        },
+        {
+          "command": "uv run instinct zombie tests/fixtures --format json | uv run python -c \"import json, sys; d = json.load(sys.stdin); assert list(d)[:6] == ['tool_version', 'scan_root', 'languages', 'heuristic', 'zombie_index', 'band']; assert len(d['sub_scores']) == 5; assert d['scan_root'] == 'tests/fixtures'\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 12
+        },
+        {
+          "command": "a=$(uv run instinct zombie tests/fixtures --format json | sha256sum); b=$(uv run instinct zombie tests/fixtures --format json | sha256sum); test \"$a\" = \"$b\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 12
+        },
+        {
+          "command": "d=$(mktemp -d); uv run instinct zombie \"$d\" && { uv run instinct zombie \"$d\" --fail-above 100; test $? -eq 1; }",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 12
+        },
+        {
+          "command": "uv run instinct zombie /nonexistent-path-for-instinct",
+          "exit_code": 2,
+          "expected_exit": 2,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 12
+        },
+        {
+          "command": "uv run instinct run --help",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 12
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 12
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 12
+        },
+        {
+          "command": "uv run instinct zombie src/ --fail-above 19",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 13
+        },
+        {
+          "command": "uv run pytest tests/test_docstring_standard.py tests/test_self_audit.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 13
+        },
+        {
+          "command": "rg -q 'instinct zombie src/ --fail-above 19' .github/workflows/ci.yml",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 13
+        },
+        {
+          "command": "uv run pytest tests/test_report_zombie.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 13
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 13
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 13
+        },
+        {
+          "command": "test -f docs/size-check.md",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 14
+        },
+        {
+          "command": "`rg -c '^.*(requests|click|httpx) [0-9a-f]{40} overlap=[0-9]+ (PASS|FAIL)' docs/size-check.md` prints `3`",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 14
+        },
+        {
+          "command": "`uv run python scripts/size_check.py --list | wc -l` prints `3`",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 14
+        },
+        {
+          "command": "`rg -n 'size_check' src tests` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 14
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 15
+        },
+        {
+          "command": "uv build",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 15
+        },
+        {
+          "command": "uv run pytest",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 15
+        },
+        {
+          "command": "uv run python -c \"import tree_sitter, tree_sitter_python, tree_sitter_typescript; from tree_sitter import Language, Parser; Parser(Language(tree_sitter_python.language())); Parser(Language(tree_sitter_typescript.language_typescript())); Parser(Language(tree_sitter_typescript.language_tsx()))\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 15
+        },
+        {
+          "command": "uv run instinct --version",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 15
+        },
+        {
+          "command": "uv run instinct zombie src/ --fail-above 19",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 15
+        },
+        {
+          "command": "git diff --quiet master -- src/savviety_instinct/storage/migrations",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 15
+        },
+        {
+          "command": "git diff --quiet master -- docs/01-locked-decisions.md docs/02-prd.md docs/03-executive-summary.md docs/04-architecture-spec.md docs/05-metric-catalog.md",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 15
+        },
+        {
+          "command": "`git diff master -- src/savviety_instinct/analyze/metrics | rg '^[+-]\\s+version: str'` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 15
+        },
+        {
+          "command": "`rg -n 'import (httpx|requests|aiohttp)|urllib\\.request' src/savviety_instinct` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 15
+        },
+        {
+          "command": "`rg -c '^\\| ' docs/plans/2026-11-29-polyglot-zombie-alignment-traceability.md` prints a number of at least `29`",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 15
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "lint",
+          "status": "passed"
+        },
+        {
+          "command": "uv build",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "build",
+          "status": "passed"
+        },
+        {
+          "command": "uv run pytest",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "test",
+          "status": "passed"
+        }
+      ],
+      "commit": "9d16954f64331a3b5f2131adfd0110e8cedb0bd4",
+      "dirty": false,
+      "passed": true
+    },
+    {
+      "at": "checkpoint:domain-review:r3",
+      "checks": [
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 1
+        },
+        {
+          "command": "uv run instinct --version",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 1
+        },
+        {
+          "command": "uv run pytest tests/test_cli_version.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 1
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 1
+        },
+        {
+          "command": "uv build",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 1
+        },
+        {
+          "command": "git ls-files --error-unmatch CLAUDE.md",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 1
+        },
+        {
+          "command": "rg -q '^default_branch: master$' CLAUDE.md",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 1
+        },
+        {
+          "command": "`rg -n '\\bFR-[0-9]+' CLAUDE.md | rg -v 'PZA-FR-[0-9]+'` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 1
+        },
+        {
+          "command": "rg -q 'mypy src' .github/workflows/ci.yml && rg -q 'ruff format --check' .github/workflows/ci.yml && rg -q 'instinct --version' .github/workflows/ci.yml && rg -q 'uv build' .github/workflows/ci.yml",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 1
+        },
+        {
+          "command": "test -f docs/decisions/INDEX.md",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 2
+        },
+        {
+          "command": "`ls docs/decisions/ADR-0*.md | wc -l` prints `10`",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 2
+        },
+        {
+          "command": "for n in 001 002 003 004 005 006 007 008 009 010; do rg -q \"ADR-$n\" docs/decisions/INDEX.md || exit 1; done",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 2
+        },
+        {
+          "command": "git diff --quiet master -- docs/01-locked-decisions.md docs/02-prd.md docs/03-executive-summary.md docs/04-architecture-spec.md docs/05-metric-catalog.md",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 2
+        },
+        {
+          "command": "uv run pytest tests/test_parse_adapter.py tests/test_analyze_pipeline.py tests/test_analyze_persistence.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 3
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 3
+        },
+        {
+          "command": "`rg -n 'PYTHON_ADAPTER' src/savviety_instinct/analyze` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 3
+        },
+        {
+          "command": "`rg -c 'def _module_ast_hash' src/savviety_instinct | wc -l` prints `1`",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 3
+        },
+        {
+          "command": "uv run python -c \"from savviety_instinct.parse.adapter import get_adapter; assert get_adapter('.py').language.value == 'python'\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 3
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 3
+        },
+        {
+          "command": "uv run pytest tests/test_docstring_standard.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 4
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 4
+        },
+        {
+          "command": "rg -q '\\[inferred\\]' src/savviety_instinct",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 4
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 4
+        },
+        {
+          "command": "uv run instinct --version",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 4
+        },
+        {
+          "command": "uv run python -c \"import tree_sitter, tree_sitter_python, tree_sitter_typescript; from tree_sitter import Language, Parser; Parser(Language(tree_sitter_python.language())); Parser(Language(tree_sitter_typescript.language_typescript())); Parser(Language(tree_sitter_typescript.language_tsx()))\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 5
+        },
+        {
+          "command": "rg -q 'language_tsx' CLAUDE.md",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 5
+        },
+        {
+          "command": "rg -q 'tree_sitter_typescript' .github/workflows/ci.yml",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 5
+        },
+        {
+          "command": "rg -q '\"tree-sitter>=0.22,<0.24\"' pyproject.toml && rg -q '\"tree-sitter-python==0.23.\\*\"' pyproject.toml",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 5
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 5
+        },
+        {
+          "command": "uv build",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 5
+        },
+        {
+          "command": "uv run pytest tests/test_analyze_rules.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 6
+        },
+        {
+          "command": "uv run python -c \"from savviety_instinct.analyze.rules import load_cognitive_rules; from savviety_instinct.core.types import Language; from savviety_instinct.parse.types import ControlFlowNodeKind; r = load_cognitive_rules(Language.TYPESCRIPT); assert set(r.increments) == set(ControlFlowNodeKind)\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 6
+        },
+        {
+          "command": "git diff --quiet master -- src/savviety_instinct/core/cognitive_rules/python.yaml",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 6
+        },
+        {
+          "command": "uv run python -c \"from savviety_instinct.parse.types import ControlFlowNodeKind; assert len(ControlFlowNodeKind) == 12\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 6
+        },
+        {
+          "command": "uv run pytest tests/test_parse_typescript.py tests/test_parse_adapter.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 7
+        },
+        {
+          "command": "uv run python -c \"from savviety_instinct.parse.adapter import get_adapter; a = {e: get_adapter(e) for e in ('.ts', '.mts', '.cts', '.tsx')}; assert a['.ts'].name == a['.mts'].name == a['.cts'].name == 'typescript'; assert a['.tsx'].name == 'tsx'; assert all(x.language.value == 'typescript' for x in a.values())\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 7
+        },
+        {
+          "command": "`uv run python -c \"from savviety_instinct.parse.adapter import get_adapter; get_adapter('.js')\"` exits non-zero",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 7
+        },
+        {
+          "command": "`rg -n 'import subprocess|from subprocess|shutil\\.which' src/savviety_instinct/parse/typescript.py` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 7
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 7
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 7
+        },
+        {
+          "command": "uv run pytest tests/test_parse_typescript_properties.py tests/integration/test_typescript_metrics.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 8
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 8
+        },
+        {
+          "command": "`git diff master -- src/savviety_instinct/analyze/metrics | rg '^[+-]\\s+version: str'` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 8
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 8
+        },
+        {
+          "command": "`uv run python scripts/size_check.py --list | wc -l` prints `3`",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 9
+        },
+        {
+          "command": "`uv run python scripts/size_check.py --list | rg -c '^(requests|click|httpx) [0-9a-f]{40}$'` prints `3`",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 9
+        },
+        {
+          "command": "`rg -n 'size_check' src tests` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 9
+        },
+        {
+          "command": "uv run pytest tests/test_parse_silent_exceptions.py tests/test_parse_doc_quality.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 10
+        },
+        {
+          "command": "uv run python -c \"from savviety_instinct.parse.types import DocQualityKind; assert [k.value for k in DocQualityKind] == ['missing', 'parrot', 'reasoned']\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 10
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 10
+        },
+        {
+          "command": "`git diff master -- src/savviety_instinct/analyze/metrics | rg '^[+-]\\s+version: str'` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 10
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 10
+        },
+        {
+          "command": "uv run pytest tests/test_report_zombie.py tests/test_report_zombie_properties.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 11
+        },
+        {
+          "command": "`rg -n 'tree_sitter|import time|datetime|import socket|open\\(' src/savviety_instinct/report` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 11
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 11
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 11
+        },
+        {
+          "command": "uv run pytest tests/test_cli_zombie.py tests/test_no_network.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 12
+        },
+        {
+          "command": "uv run instinct zombie tests/fixtures --format json | uv run python -c \"import json, sys; d = json.load(sys.stdin); assert list(d)[:6] == ['tool_version', 'scan_root', 'languages', 'heuristic', 'zombie_index', 'band']; assert len(d['sub_scores']) == 5; assert d['scan_root'] == 'tests/fixtures'\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 12
+        },
+        {
+          "command": "a=$(uv run instinct zombie tests/fixtures --format json | sha256sum); b=$(uv run instinct zombie tests/fixtures --format json | sha256sum); test \"$a\" = \"$b\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 12
+        },
+        {
+          "command": "d=$(mktemp -d); uv run instinct zombie \"$d\" && { uv run instinct zombie \"$d\" --fail-above 100; test $? -eq 1; }",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 12
+        },
+        {
+          "command": "uv run instinct zombie /nonexistent-path-for-instinct",
+          "exit_code": 2,
+          "expected_exit": 2,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 12
+        },
+        {
+          "command": "uv run instinct run --help",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 12
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 12
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 12
+        },
+        {
+          "command": "uv run instinct zombie src/ --fail-above 19",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 13
+        },
+        {
+          "command": "uv run pytest tests/test_docstring_standard.py tests/test_self_audit.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 13
+        },
+        {
+          "command": "rg -q 'instinct zombie src/ --fail-above 19' .github/workflows/ci.yml",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 13
+        },
+        {
+          "command": "uv run pytest tests/test_report_zombie.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 13
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 13
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 13
+        },
+        {
+          "command": "test -f docs/size-check.md",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 14
+        },
+        {
+          "command": "`rg -c '^.*(requests|click|httpx) [0-9a-f]{40} overlap=[0-9]+ (PASS|FAIL)' docs/size-check.md` prints `3`",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 14
+        },
+        {
+          "command": "`uv run python scripts/size_check.py --list | wc -l` prints `3`",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 14
+        },
+        {
+          "command": "`rg -n 'size_check' src tests` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 14
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 15
+        },
+        {
+          "command": "uv build",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 15
+        },
+        {
+          "command": "uv run pytest",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 15
+        },
+        {
+          "command": "uv run python -c \"import tree_sitter, tree_sitter_python, tree_sitter_typescript; from tree_sitter import Language, Parser; Parser(Language(tree_sitter_python.language())); Parser(Language(tree_sitter_typescript.language_typescript())); Parser(Language(tree_sitter_typescript.language_tsx()))\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 15
+        },
+        {
+          "command": "uv run instinct --version",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 15
+        },
+        {
+          "command": "uv run instinct zombie src/ --fail-above 19",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 15
+        },
+        {
+          "command": "git diff --quiet master -- src/savviety_instinct/storage/migrations",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 15
+        },
+        {
+          "command": "git diff --quiet master -- docs/01-locked-decisions.md docs/02-prd.md docs/03-executive-summary.md docs/04-architecture-spec.md docs/05-metric-catalog.md",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 15
+        },
+        {
+          "command": "`git diff master -- src/savviety_instinct/analyze/metrics | rg '^[+-]\\s+version: str'` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 15
+        },
+        {
+          "command": "`rg -n 'import (httpx|requests|aiohttp)|urllib\\.request' src/savviety_instinct` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 15
+        },
+        {
+          "command": "`rg -c '^\\| ' docs/plans/2026-11-29-polyglot-zombie-alignment-traceability.md` prints a number of at least `29`",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 15
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "lint",
+          "status": "passed"
+        },
+        {
+          "command": "uv build",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "build",
+          "status": "passed"
+        },
+        {
+          "command": "uv run pytest",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "test",
+          "status": "passed"
+        }
+      ],
+      "commit": "954d8623cc5cae1ef27501d31c7163b06cc7c719",
+      "dirty": false,
+      "passed": true
+    },
+    {
+      "at": "checkpoint:domain-review:r4",
+      "checks": [
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 1
+        },
+        {
+          "command": "uv run instinct --version",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 1
+        },
+        {
+          "command": "uv run pytest tests/test_cli_version.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 1
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 1
+        },
+        {
+          "command": "uv build",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 1
+        },
+        {
+          "command": "git ls-files --error-unmatch CLAUDE.md",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 1
+        },
+        {
+          "command": "rg -q '^default_branch: master$' CLAUDE.md",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 1
+        },
+        {
+          "command": "`rg -n '\\bFR-[0-9]+' CLAUDE.md | rg -v 'PZA-FR-[0-9]+'` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 1
+        },
+        {
+          "command": "rg -q 'mypy src' .github/workflows/ci.yml && rg -q 'ruff format --check' .github/workflows/ci.yml && rg -q 'instinct --version' .github/workflows/ci.yml && rg -q 'uv build' .github/workflows/ci.yml",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 1
+        },
+        {
+          "command": "test -f docs/decisions/INDEX.md",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 2
+        },
+        {
+          "command": "`ls docs/decisions/ADR-0*.md | wc -l` prints `10`",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 2
+        },
+        {
+          "command": "for n in 001 002 003 004 005 006 007 008 009 010; do rg -q \"ADR-$n\" docs/decisions/INDEX.md || exit 1; done",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 2
+        },
+        {
+          "command": "git diff --quiet master -- docs/01-locked-decisions.md docs/02-prd.md docs/03-executive-summary.md docs/04-architecture-spec.md docs/05-metric-catalog.md",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 2
+        },
+        {
+          "command": "uv run pytest tests/test_parse_adapter.py tests/test_analyze_pipeline.py tests/test_analyze_persistence.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 3
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 3
+        },
+        {
+          "command": "`rg -n 'PYTHON_ADAPTER' src/savviety_instinct/analyze` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 3
+        },
+        {
+          "command": "`rg -c 'def _module_ast_hash' src/savviety_instinct | wc -l` prints `1`",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 3
+        },
+        {
+          "command": "uv run python -c \"from savviety_instinct.parse.adapter import get_adapter; assert get_adapter('.py').language.value == 'python'\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 3
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 3
+        },
+        {
+          "command": "uv run pytest tests/test_docstring_standard.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 4
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 4
+        },
+        {
+          "command": "rg -q '\\[inferred\\]' src/savviety_instinct",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 4
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 4
+        },
+        {
+          "command": "uv run instinct --version",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 4
+        },
+        {
+          "command": "uv run python -c \"import tree_sitter, tree_sitter_python, tree_sitter_typescript; from tree_sitter import Language, Parser; Parser(Language(tree_sitter_python.language())); Parser(Language(tree_sitter_typescript.language_typescript())); Parser(Language(tree_sitter_typescript.language_tsx()))\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 5
+        },
+        {
+          "command": "rg -q 'language_tsx' CLAUDE.md",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 5
+        },
+        {
+          "command": "rg -q 'tree_sitter_typescript' .github/workflows/ci.yml",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 5
+        },
+        {
+          "command": "rg -q '\"tree-sitter>=0.22,<0.24\"' pyproject.toml && rg -q '\"tree-sitter-python==0.23.\\*\"' pyproject.toml",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 5
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 5
+        },
+        {
+          "command": "uv build",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 5
+        },
+        {
+          "command": "uv run pytest tests/test_analyze_rules.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 6
+        },
+        {
+          "command": "uv run python -c \"from savviety_instinct.analyze.rules import load_cognitive_rules; from savviety_instinct.core.types import Language; from savviety_instinct.parse.types import ControlFlowNodeKind; r = load_cognitive_rules(Language.TYPESCRIPT); assert set(r.increments) == set(ControlFlowNodeKind)\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 6
+        },
+        {
+          "command": "git diff --quiet master -- src/savviety_instinct/core/cognitive_rules/python.yaml",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 6
+        },
+        {
+          "command": "uv run python -c \"from savviety_instinct.parse.types import ControlFlowNodeKind; assert len(ControlFlowNodeKind) == 12\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 6
+        },
+        {
+          "command": "uv run pytest tests/test_parse_typescript.py tests/test_parse_adapter.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 7
+        },
+        {
+          "command": "uv run python -c \"from savviety_instinct.parse.adapter import get_adapter; a = {e: get_adapter(e) for e in ('.ts', '.mts', '.cts', '.tsx')}; assert a['.ts'].name == a['.mts'].name == a['.cts'].name == 'typescript'; assert a['.tsx'].name == 'tsx'; assert all(x.language.value == 'typescript' for x in a.values())\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 7
+        },
+        {
+          "command": "`uv run python -c \"from savviety_instinct.parse.adapter import get_adapter; get_adapter('.js')\"` exits non-zero",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 7
+        },
+        {
+          "command": "`rg -n 'import subprocess|from subprocess|shutil\\.which' src/savviety_instinct/parse/typescript.py` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 7
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 7
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 7
+        },
+        {
+          "command": "uv run pytest tests/test_parse_typescript_properties.py tests/integration/test_typescript_metrics.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 8
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 8
+        },
+        {
+          "command": "`git diff master -- src/savviety_instinct/analyze/metrics | rg '^[+-]\\s+version: str'` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 8
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 8
+        },
+        {
+          "command": "`uv run python scripts/size_check.py --list | wc -l` prints `3`",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 9
+        },
+        {
+          "command": "`uv run python scripts/size_check.py --list | rg -c '^(requests|click|httpx) [0-9a-f]{40}$'` prints `3`",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 9
+        },
+        {
+          "command": "`rg -n 'size_check' src tests` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 9
+        },
+        {
+          "command": "uv run pytest tests/test_parse_silent_exceptions.py tests/test_parse_doc_quality.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 10
+        },
+        {
+          "command": "uv run python -c \"from savviety_instinct.parse.types import DocQualityKind; assert [k.value for k in DocQualityKind] == ['missing', 'parrot', 'reasoned']\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 10
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 10
+        },
+        {
+          "command": "`git diff master -- src/savviety_instinct/analyze/metrics | rg '^[+-]\\s+version: str'` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 10
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 10
+        },
+        {
+          "command": "uv run pytest tests/test_report_zombie.py tests/test_report_zombie_properties.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 11
+        },
+        {
+          "command": "`rg -n 'tree_sitter|import time|datetime|import socket|open\\(' src/savviety_instinct/report` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 11
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 11
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 11
+        },
+        {
+          "command": "uv run pytest tests/test_cli_zombie.py tests/test_no_network.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 12
+        },
+        {
+          "command": "uv run instinct zombie tests/fixtures --format json | uv run python -c \"import json, sys; d = json.load(sys.stdin); assert list(d)[:6] == ['tool_version', 'scan_root', 'languages', 'heuristic', 'zombie_index', 'band']; assert len(d['sub_scores']) == 5; assert d['scan_root'] == 'tests/fixtures'\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 12
+        },
+        {
+          "command": "a=$(uv run instinct zombie tests/fixtures --format json | sha256sum); b=$(uv run instinct zombie tests/fixtures --format json | sha256sum); test \"$a\" = \"$b\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 12
+        },
+        {
+          "command": "d=$(mktemp -d); uv run instinct zombie \"$d\" && { uv run instinct zombie \"$d\" --fail-above 100; test $? -eq 1; }",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 12
+        },
+        {
+          "command": "uv run instinct zombie /nonexistent-path-for-instinct",
+          "exit_code": 2,
+          "expected_exit": 2,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 12
+        },
+        {
+          "command": "uv run instinct run --help",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 12
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 12
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 12
+        },
+        {
+          "command": "uv run instinct zombie src/ --fail-above 19",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 13
+        },
+        {
+          "command": "uv run pytest tests/test_docstring_standard.py tests/test_self_audit.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 13
+        },
+        {
+          "command": "rg -q 'instinct zombie src/ --fail-above 19' .github/workflows/ci.yml",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 13
+        },
+        {
+          "command": "uv run pytest tests/test_report_zombie.py -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 13
+        },
+        {
+          "command": "uv run pytest -q --no-cov",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 13
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 13
+        },
+        {
+          "command": "test -f docs/size-check.md",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 14
+        },
+        {
+          "command": "`rg -c '^.*(requests|click|httpx) [0-9a-f]{40} overlap=[0-9]+ (PASS|FAIL)' docs/size-check.md` prints `3`",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 14
+        },
+        {
+          "command": "`uv run python scripts/size_check.py --list | wc -l` prints `3`",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 14
+        },
+        {
+          "command": "`rg -n 'size_check' src tests` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 14
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 15
+        },
+        {
+          "command": "uv build",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 15
+        },
+        {
+          "command": "uv run pytest",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 15
+        },
+        {
+          "command": "uv run python -c \"import tree_sitter, tree_sitter_python, tree_sitter_typescript; from tree_sitter import Language, Parser; Parser(Language(tree_sitter_python.language())); Parser(Language(tree_sitter_typescript.language_typescript())); Parser(Language(tree_sitter_typescript.language_tsx()))\"",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 15
+        },
+        {
+          "command": "uv run instinct --version",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 15
+        },
+        {
+          "command": "uv run instinct zombie src/ --fail-above 19",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 15
+        },
+        {
+          "command": "git diff --quiet master -- src/savviety_instinct/storage/migrations",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 15
+        },
+        {
+          "command": "git diff --quiet master -- docs/01-locked-decisions.md docs/02-prd.md docs/03-executive-summary.md docs/04-architecture-spec.md docs/05-metric-catalog.md",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "acceptance",
+          "status": "passed",
+          "task": 15
+        },
+        {
+          "command": "`git diff master -- src/savviety_instinct/analyze/metrics | rg '^[+-]\\s+version: str'` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 15
+        },
+        {
+          "command": "`rg -n 'import (httpx|requests|aiohttp)|urllib\\.request' src/savviety_instinct` prints nothing",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 15
+        },
+        {
+          "command": "`rg -c '^\\| ' docs/plans/2026-11-29-polyglot-zombie-alignment-traceability.md` prints a number of at least `29`",
+          "kind": "acceptance",
+          "note": "not an exit-code check",
+          "status": "not_run",
+          "task": 15
+        },
+        {
+          "command": "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "lint",
+          "status": "passed"
+        },
+        {
+          "command": "uv build",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "build",
+          "status": "passed"
+        },
+        {
+          "command": "uv run pytest",
+          "exit_code": 0,
+          "expected_exit": 0,
+          "kind": "test",
+          "status": "passed"
+        }
+      ],
+      "commit": "75dcfc2284e179e9460f85428c079fe47cff2fe4",
+      "dirty": false,
+      "passed": true
+    }
+  ],
+  "file_domains": {
+    ".github/workflows/ci.yml": [
+      "concept/correctness",
+      "concept/operability",
+      "concept/requirements",
+      "concept/security"
+    ],
+    ".gitignore": [
+      "concept/requirements",
+      "concept/security"
+    ],
+    "CLAUDE.md": [
+      "concept/operability",
+      "concept/requirements"
+    ],
+    "docs/plans/2026-11-29-polyglot-zombie-alignment-traceability.md": [
+      "concept/requirements"
+    ],
+    "docs/size-check.md": [
+      "concept/requirements"
+    ],
+    "pyproject.toml": [
+      "concept/correctness",
+      "concept/operability",
+      "concept/requirements",
+      "concept/security"
+    ],
+    "scripts/size_check.py": [
+      "concept/architecture",
+      "concept/concurrency",
+      "concept/correctness",
+      "concept/maintainability",
+      "concept/operability",
+      "concept/performance",
+      "concept/requirements",
+      "concept/resilience",
+      "concept/security",
+      "concept/tests",
+      "dialect/python-async"
+    ],
+    "src/savviety_instinct/analyze/metrics/_resolve.py": [
+      "concept/correctness",
+      "concept/maintainability"
+    ],
+    "src/savviety_instinct/analyze/metrics/cognitive.py": [
+      "concept/correctness",
+      "concept/maintainability"
+    ],
+    "src/savviety_instinct/analyze/metrics/function_length_bimodality.py": [
+      "concept/correctness",
+      "concept/maintainability"
+    ],
+    "src/savviety_instinct/analyze/metrics/npath.py": [
+      "concept/correctness",
+      "concept/maintainability"
+    ],
+    "src/savviety_instinct/analyze/persistence.py": [
+      "concept/architecture",
+      "concept/correctness",
+      "concept/data-integrity",
+      "concept/maintainability",
+      "concept/requirements",
+      "concept/resilience"
+    ],
+    "src/savviety_instinct/analyze/pipeline.py": [
+      "concept/architecture",
+      "concept/concurrency",
+      "concept/correctness",
+      "concept/data-integrity",
+      "concept/maintainability",
+      "concept/operability",
+      "concept/performance",
+      "concept/requirements",
+      "concept/resilience",
+      "concept/security",
+      "concept/tests"
+    ],
+    "src/savviety_instinct/analyze/rules.py": [
+      "concept/architecture",
+      "concept/correctness",
+      "concept/maintainability",
+      "concept/resilience"
+    ],
+    "src/savviety_instinct/cli/app.py": [
+      "concept/api-contract",
+      "concept/architecture",
+      "concept/correctness",
+      "concept/maintainability",
+      "concept/operability",
+      "concept/requirements",
+      "concept/resilience",
+      "concept/security",
+      "concept/tests"
+    ],
+    "src/savviety_instinct/cli/zombie.py": [
+      "concept/api-contract",
+      "concept/architecture",
+      "concept/concurrency",
+      "concept/correctness",
+      "concept/maintainability",
+      "concept/operability",
+      "concept/performance",
+      "concept/requirements",
+      "concept/resilience",
+      "concept/security",
+      "concept/tests",
+      "dialect/python-async"
+    ],
+    "src/savviety_instinct/config/loader.py": [
+      "concept/correctness",
+      "concept/maintainability",
+      "concept/resilience"
+    ],
+    "src/savviety_instinct/config/models.py": [
+      "concept/correctness",
+      "concept/security"
+    ],
+    "src/savviety_instinct/core/cognitive_rules/typescript.yaml": [
+      "concept/correctness",
+      "concept/requirements"
+    ],
+    "src/savviety_instinct/core/types.py": [
+      "concept/architecture",
+      "concept/maintainability"
+    ],
+    "src/savviety_instinct/graph/builder.py": [
+      "concept/correctness"
+    ],
+    "src/savviety_instinct/graph/types.py": [
+      "concept/correctness"
+    ],
+    "src/savviety_instinct/parse/__init__.py": [
+      "concept/api-contract",
+      "concept/architecture",
+      "concept/maintainability"
+    ],
+    "src/savviety_instinct/parse/_read.py": [
+      "concept/architecture",
+      "concept/correctness",
+      "concept/maintainability",
+      "concept/resilience",
+      "concept/security"
+    ],
+    "src/savviety_instinct/parse/adapter.py": [
+      "concept/api-contract",
+      "concept/architecture",
+      "concept/concurrency",
+      "concept/correctness",
+      "concept/maintainability",
+      "concept/requirements",
+      "concept/resilience",
+      "concept/security",
+      "concept/tests"
+    ],
+    "src/savviety_instinct/parse/doc_quality.py": [
+      "concept/architecture",
+      "concept/correctness",
+      "concept/maintainability",
+      "concept/performance",
+      "concept/requirements",
+      "concept/security",
+      "concept/tests"
+    ],
+    "src/savviety_instinct/parse/hashing.py": [
+      "concept/maintainability"
+    ],
+    "src/savviety_instinct/parse/python.py": [
+      "concept/architecture",
+      "concept/concurrency",
+      "concept/correctness",
+      "concept/maintainability",
+      "concept/performance",
+      "concept/requirements",
+      "concept/resilience",
+      "concept/security",
+      "concept/tests",
+      "dialect/python-async"
+    ],
+    "src/savviety_instinct/parse/types.py": [
+      "concept/api-contract",
+      "concept/architecture",
+      "concept/correctness",
+      "concept/maintainability",
+      "concept/requirements"
+    ],
+    "src/savviety_instinct/parse/typescript.py": [
+      "concept/architecture",
+      "concept/concurrency",
+      "concept/correctness",
+      "concept/maintainability",
+      "concept/operability",
+      "concept/performance",
+      "concept/requirements",
+      "concept/resilience",
+      "concept/security",
+      "concept/tests",
+      "dialect/python-async"
+    ],
+    "src/savviety_instinct/report/zombie.py": [
+      "concept/api-contract",
+      "concept/architecture",
+      "concept/concurrency",
+      "concept/correctness",
+      "concept/maintainability",
+      "concept/operability",
+      "concept/performance",
+      "concept/requirements",
+      "concept/resilience",
+      "concept/security",
+      "concept/tests",
+      "dialect/python-async"
+    ],
+    "src/savviety_instinct/storage/_git.py": [
+      "concept/correctness",
+      "concept/data-integrity",
+      "concept/maintainability",
+      "concept/resilience",
+      "concept/security"
+    ],
+    "src/savviety_instinct/storage/fingerprint.py": [
+      "concept/correctness"
+    ],
+    "src/savviety_instinct/storage/interfaces.py": [
+      "concept/correctness"
+    ],
+    "src/savviety_instinct/storage/run_meta.py": [
+      "concept/correctness"
+    ],
+    "src/savviety_instinct/storage/sqlite_store.py": [
+      "concept/correctness",
+      "concept/data-integrity",
+      "concept/maintainability"
+    ],
+    "tests/integration/test_typescript_metrics.py": [
+      "concept/tests"
+    ],
+    "tests/test_analyze_pipeline.py": [
+      "concept/tests"
+    ],
+    "tests/test_cli_version.py": [
+      "concept/tests"
+    ],
+    "tests/test_cli_zombie.py": [
+      "concept/api-contract",
+      "concept/requirements",
+      "concept/tests"
+    ],
+    "tests/test_docstring_standard.py": [
+      "concept/requirements",
+      "concept/tests"
+    ],
+    "tests/test_no_network.py": [
+      "concept/security",
+      "concept/tests"
+    ],
+    "tests/test_parse_silent_exceptions.py": [
+      "concept/tests"
+    ],
+    "tests/test_parse_typescript_properties.py": [
+      "concept/tests"
+    ],
+    "tests/test_report_zombie_properties.py": [
+      "concept/tests"
+    ],
+    "tests/test_self_audit.py": [
+      "concept/requirements",
+      "concept/tests"
+    ],
+    "tests/fixtures/typescript/grammar_gaps/jsx_text.tsx": [
+      "concept/tests"
+    ],
+    "tests/fixtures/typescript/grammar_gaps/type_forms.ts": [
+      "concept/tests"
+    ],
+    "tests/test_parse_typescript.py": [
+      "concept/tests"
+    ]
+  },
+  "terminal_state": "Exhausted",
+  "limit_reached": {
+    "limit": "per_finding",
+    "value": 3
+  },
+  "frozen_at": "2026-11-30T01:29:29Z"
+}

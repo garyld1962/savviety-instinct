@@ -1,4 +1,10 @@
-"""Metric implementations (arch §5.3 pipeline stage 5)."""
+"""Metric implementations (arch §5.3 pipeline stage 5).
+
+Each metric is a module-level singleton satisfying the ``Metric``
+Protocol, so metrics stay pluggable (arch §14 architecture rule 2)
+and the registry in ``analyze/__init__.py`` can list them in a fixed
+order. Serves FR-7.
+"""
 
 from __future__ import annotations
 

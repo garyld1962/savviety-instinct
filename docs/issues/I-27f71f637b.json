@@ -1,0 +1,23 @@
+{
+  "id": "I-27f71f637b",
+  "fingerprint": {
+    "file": "src/savviety_instinct/analyze/pipeline.py",
+    "rule": "forethought",
+    "source": "professional-review",
+    "target": "_is_skipped_by_default"
+  },
+  "level": "medium",
+  "level_set_by": "run",
+  "state": "Open",
+  "summary": "Default skips are hard-wired and cannot be switched off, since suppress: [] does not re-include TypeScript files.",
+  "consequence": "A user who wants `instinct run` to analyse TypeScript test files or build directories cannot turn the built-in skip off.",
+  "evidence": "src/savviety_instinct/analyze/pipeline.py:154: Docstring at pipeline.py:164-166 states 'suppress: [] does not opt a TypeScript file back in'.",
+  "fix": null,
+  "first_seen": "polyglot-zombie-alignment--20261201T214154Z",
+  "sightings": [
+    "polyglot-zombie-alignment--20261201T214154Z"
+  ],
+  "fixed_by": null,
+  "duplicate_of": null,
+  "notes": []
+}

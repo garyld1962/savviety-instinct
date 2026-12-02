@@ -7,12 +7,14 @@ Responsibilities (arch §5.5):
 - Report syntax errors as ParseError, not exceptions.
 
 Intra-file resolution: a CallSite is `is_resolved=True` iff its `callee_name`
-matches a FunctionDef.name defined in the same file at any scope. Cross-file
-resolution is deferred (Scope Decision #2).
+names a top-level FunctionDef of the same file or a method of the caller's
+own class. Cross-file
+resolution is deferred (Scope Decision #2). Serves FR-1, FR-5 and PZA-FR-3.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import tree_sitter_python as tspython
@@ -20,8 +22,11 @@ from tree_sitter import Language as TSLanguage
 from tree_sitter import Node, Parser, Tree
 
 from savviety_instinct.core.types import Language, SourceRange
-from savviety_instinct.parse.hashing import hash_ast_sexp
+from savviety_instinct.parse._read import read_and_parse
+from savviety_instinct.parse.doc_quality import classify_doc_quality
+from savviety_instinct.parse.hashing import hash_ast_sexp, sexp_text
 from savviety_instinct.parse.types import (
+    LOGGING_METHOD_NAMES,
     CallSiteNode,
     ClassDefNode,
     ControlFlowNode,
@@ -100,28 +105,42 @@ def _make_parser() -> Parser:
 
 
 class PythonAdapter:
-    """tree-sitter-python adapter. Stateless; safe to share across calls."""
+    """tree-sitter-python adapter. Stateless; safe to share across calls.
+
+    [inferred] One parser is built in ``__init__`` and reused, because
+    building a tree-sitter parser per file costs more than the parse of
+    a small file. Serves FR-1 and PZA-FR-3.
+    """
 
     language: Language = Language.PYTHON
+
+    name: str = "python"
+    """The tree-sitter grammar name. Serves PZA-FR-3."""
+
+    extensions: tuple[str, ...] = (".py",)
+    """File suffixes routed to this adapter by the registry. Serves PZA-FR-3."""
 
     def __init__(self) -> None:
         self._parser = _make_parser()
 
     def parse_path(self, path: Path) -> ParseResult:
-        try:
-            source = path.read_bytes()
-        except OSError as exc:
-            return ParseResult(
-                file_path=str(path),
-                language=Language.PYTHON,
-                functions=(),
-                classes=(),
-                call_sites=(),
-                errors=(ParseError(kind=ParseErrorKind.IO, message=str(exc), source_range=None),),
-            )
-        return self.parse_source(source, str(path))
+        """Read `path` and parse it, turning an ``OSError`` into an ``IO`` error.
+
+        An unreadable file returns an empty result with one error instead of
+        raising, so the run skips it and continues. The reading is shared
+        with the TypeScript adapter through :func:`read_and_parse`.
+        Serves FR-5 and NFR-10.
+        """
+        return read_and_parse(path, Language.PYTHON, self.parse_source)
 
     def parse_source(self, source: bytes, file_path: str) -> ParseResult:
+        """Parse `source` bytes, keeping partial output when syntax errors exist.
+
+        Syntax errors are collected from the tree rather than raised, and the
+        function, class and call-site walks still run on the recovered tree.
+        ``line_count`` is read from the root node, which tree-sitter always
+        returns. Serves FR-1 and FR-5.
+        """
         tree = self._parser.parse(source)
         errors = tuple(_collect_syntax_errors(tree, source, file_path))
         fn_with_nodes = _collect_functions(tree, source, file_path)
@@ -148,11 +167,13 @@ class PythonAdapter:
 
 
 def _source_range(node: Node, file_path: str) -> SourceRange:
+    """Return the range of `node`, with 1-based lines and a 0-based start column."""
     start, end = node.start_point, node.end_point
     return SourceRange(
         file_path=file_path,
         line_start=start[0] + 1,  # tree-sitter is 0-indexed; editors are 1-indexed
         line_end=end[0] + 1,
+        col_start=start[1],  # 0-indexed; tells same-line nodes apart
     )
 
 
@@ -161,8 +182,12 @@ def _text(node: Node, source: bytes) -> str:
 
 
 def _sexp(node: Node) -> str:
-    """Get the s-expression for a node. tree-sitter >=0.21 uses str(node)."""
-    return str(node)
+    """Return the s-expression for a node, the same text as ``str(node)``.
+
+    Built by :func:`sexp_text` because ``str(node)`` recurses natively and a
+    function with one very deep expression ended the process with SIGSEGV.
+    """
+    return sexp_text(node)
 
 
 def _classify_cfn(node: Node) -> ControlFlowNodeKind | None:
@@ -214,180 +239,212 @@ def _block_of(node: Node) -> Node | None:
     return node.child_by_field_name("body")
 
 
-def _collect_cfns_rec(node: Node, file_path: str, depth: int, out: list[ControlFlowNode]) -> None:
+@dataclass(eq=False)
+class _PendingCfn:
+    """A control-flow node whose children are still being collected.
+
+    ``ControlFlowNode`` is frozen and holds its children as a tuple, so it
+    cannot be built until every child exists. The iterative walk in
+    :func:`_walk_cfns` records each node in this mutable form first and
+    :func:`_freeze` builds the real nodes afterwards. ``eq=False`` keeps
+    identity hashing, so an instance can key the freeze step's lookup.
+    The TypeScript adapter has a class of the same shape; the two are kept
+    apart so neither adapter imports the other's private names.
+    Serves FR-7 and FR-8.
+    """
+
+    kind: ControlFlowNodeKind
+    """The control-flow kind the finished node reports."""
+
+    node: Node
+    """The syntax node the finished node takes its source range from."""
+
+    depth: int
+    """The nesting depth the finished node reports."""
+
+    kids: list[_PendingCfn] = field(default_factory=list)
+    """Control flow nested inside this node, in source order."""
+
+
+#: One unit of work for :func:`_walk_cfns`: the syntax node to walk, the
+#: nesting depth it is walked at, and the list that receives what it emits.
+_Task = tuple[Node, int, list[_PendingCfn]]
+
+#: Control-flow kinds that are expressions, not statements. They own no
+#: block, so the walk emits them and does not look inside them.
+_LEAF_KINDS: frozenset[ControlFlowNodeKind] = frozenset(
+    {
+        ControlFlowNodeKind.BOOLEAN_SEQUENCE,
+        ControlFlowNodeKind.TERNARY,
+        ControlFlowNodeKind.COMPREHENSION,
+    }
+)
+
+#: Children of an ``if_statement`` that are not part of its condition: its
+#: own block, the rest of the chain, and punctuation.
+_IF_NON_CONDITION_TYPES: frozenset[str] = frozenset(
+    {"block", "elif_clause", "else_clause", "if", ":", "comment"}
+)
+
+
+def _emit(
+    kind: ControlFlowNodeKind, node: Node, depth: int, out: list[_PendingCfn]
+) -> list[_PendingCfn]:
+    """Append a pending node to `out` and return the list its children go in."""
+    pending = _PendingCfn(kind, node, depth)
+    out.append(pending)
+    return pending.kids
+
+
+def _child_tasks(node: Node | None, depth: int, out: list[_PendingCfn]) -> list[_Task]:
+    """Return one task per child of `node` at `depth`, or none when `node` is missing.
+
+    Accepting ``None`` lets callers pass a block looked up by field name
+    without testing it first; a statement the parser could not finish has
+    no block.
+    """
+    return [] if node is None else [(child, depth, out) for child in node.children]
+
+
+def _walk_if(node: Node, depth: int, out: list[_PendingCfn]) -> list[_Task]:
+    """Emit IF, then queue its body, its condition and its ``elif``/``else`` clauses.
+
+    The order in `out` is IF, then the control flow of the IF's own
+    condition (boolean sequence, ternary, comprehension), then ELIF and
+    ELSE, all at the depth of the IF. Condition nodes are siblings so a
+    boolean operator in a condition costs a flat +1 with no nesting
+    penalty, the Sonar rule. The clauses are queued as ordinary nodes:
+    :func:`_walk_node` emits each with its block nested one level down. An
+    ``elif`` condition is not walked, so its boolean operators are not
+    counted.
+
+    ``analyze/metrics/npath.py`` assumes the other order: its if-chain scan
+    reads ELIF and ELSE first and only then looks for trailing boolean
+    sequences. For an ``if a and b: ... elif c: ...`` it therefore stops at
+    the boolean sequence and treats the ELIF as a separate statement.
+    """
+    kids = _emit(ControlFlowNodeKind.IF, node, depth, out)
+    tasks = _child_tasks(node.child_by_field_name("consequence"), depth + 1, kids)
+    children = node.children
+    tasks += [(c, depth, out) for c in children if c.type not in _IF_NON_CONDITION_TYPES]
+    tasks += [(c, depth, out) for c in children if c.type in ("elif_clause", "else_clause")]
+    return tasks
+
+
+def _walk_try(node: Node, depth: int, out: list[_PendingCfn]) -> list[_Task]:
+    """Emit TRY with its body nested, then queue each ``except`` clause as a sibling.
+
+    ``except*`` (PEP 654, ``except_group_clause``) is queued like a plain
+    ``except``: each arm is one decision whether it catches a group or a
+    single exception. The ``else`` and ``finally`` clauses of a ``try`` are
+    not walked.
+    """
+    kids = _emit(ControlFlowNodeKind.TRY, node, depth, out)
+    tasks = _child_tasks(node.child_by_field_name("body"), depth + 1, kids)
+    tasks += [
+        (child, depth, out)
+        for child in node.children
+        if child.type in ("except_clause", "except_group_clause")
+    ]
+    return tasks
+
+
+def _walk_match(node: Node, depth: int, out: list[_PendingCfn]) -> list[_Task]:
+    """Emit a MATCH marker with no children, then a CASE sibling per arm.
+
+    Arms are siblings of MATCH, as EXCEPT is of TRY, and each arm's body
+    nests one level down under its CASE. tree-sitter-python names a case
+    body ``consequence``, which is why CASE is not left to the block lookup
+    in :func:`_block_of`.
+    """
+    _emit(ControlFlowNodeKind.MATCH, node, depth, out)
+    body = node.child_by_field_name("body")
+    tasks: list[_Task] = []
+    for clause in [] if body is None else body.children:
+        if clause.type == "case_clause":
+            kids = _emit(ControlFlowNodeKind.CASE, clause, depth, out)
+            tasks += _child_tasks(clause.child_by_field_name("consequence"), depth + 1, kids)
+    return tasks
+
+
+def _walk_node(node: Node, depth: int, out: list[_PendingCfn]) -> list[_Task]:
+    """Emit what `node` itself contributes and return the tasks for what is under it.
+
+    A node that is not control flow is passed through to its children at
+    the same depth, because an assignment or a call can hold a ternary or a
+    comprehension. An inner boolean operator is passed through too, so a
+    whole ``a and b or c`` counts once, the Sonar rule. Loops and the
+    clauses queued by :func:`_walk_if` and :func:`_walk_try` emit their
+    kind with their block nested; a loop header is not walked.
+    """
     kind = _classify_cfn(node)
+    if kind is None or _is_nested_boolean_operator(node):
+        return _child_tasks(node, depth, out)
+    if kind in _LEAF_KINDS:
+        _emit(kind, node, depth, out)
+        return []
+    if kind == ControlFlowNodeKind.IF:
+        return _walk_if(node, depth, out)
+    if kind == ControlFlowNodeKind.TRY:
+        return _walk_try(node, depth, out)
+    if kind == ControlFlowNodeKind.MATCH:
+        return _walk_match(node, depth, out)
+    return _child_tasks(_block_of(node), depth + 1, _emit(kind, node, depth, out))
 
-    if kind == ControlFlowNodeKind.BOOLEAN_SEQUENCE and _is_nested_boolean_operator(node):
-        # Skip — part of an outer boolean sequence already emitted.
-        # Still recurse into children in case they contain other CFNs.
-        for child in node.children:
-            _collect_cfns_rec(child, file_path, depth, out)
-        return
 
-    if kind is not None:
-        if kind == ControlFlowNodeKind.IF:
-            # if body: children at depth+1 (only nested CFNs inside the block)
-            children_cfns: list[ControlFlowNode] = []
-            consequence = node.child_by_field_name("consequence")
-            if consequence is not None:
-                _collect_cfns_into(consequence, file_path, depth + 1, children_cfns)
-            out.append(
-                ControlFlowNode(
-                    kind=ControlFlowNodeKind.IF,
-                    source_range=_source_range(node, file_path),
-                    nesting_depth=depth,
-                    children=tuple(children_cfns),
-                )
-            )
-            # Condition-expression CFNs (boolean_sequence, ternary, comprehension)
-            # are emitted as SIBLINGS at the same depth — no nesting penalty.
-            # Sonar semantics: boolean operators in a condition are flat +1 each,
-            # never nesting-penalised.
-            for child in node.children:
-                if child.type not in ("block", "elif_clause", "else_clause", "if", ":", "comment"):
-                    _collect_cfns_rec(child, file_path, depth, out)
-            # elif/else clauses are SIBLINGS of the if at the same depth.
-            # tree-sitter-python places them as direct children of if_statement
-            # with field name "alternative" — there can be multiple.
-            for child in node.children:
-                if child.type in ("elif_clause", "else_clause"):
-                    alt_kind = (
-                        ControlFlowNodeKind.ELIF
-                        if child.type == "elif_clause"
-                        else ControlFlowNodeKind.ELSE
-                    )
-                    alt_block = _block_of(child)
-                    alt_children: list[ControlFlowNode] = []
-                    if alt_block is not None:
-                        _collect_cfns_into(alt_block, file_path, depth + 1, alt_children)
-                    out.append(
-                        ControlFlowNode(
-                            kind=alt_kind,
-                            source_range=_source_range(child, file_path),
-                            nesting_depth=depth,
-                            children=tuple(alt_children),
-                        )
-                    )
-            return
+def _freeze(top: list[_PendingCfn], file_path: str) -> list[ControlFlowNode]:
+    """Turn the pending tree under `top` into immutable ``ControlFlowNode`` values.
 
-        if kind == ControlFlowNodeKind.TRY:
-            children_cfns = []
-            body = node.child_by_field_name("body")
-            if body is not None:
-                _collect_cfns_into(body, file_path, depth + 1, children_cfns)
-            out.append(
-                ControlFlowNode(
-                    kind=ControlFlowNodeKind.TRY,
-                    source_range=_source_range(node, file_path),
-                    nesting_depth=depth,
-                    children=tuple(children_cfns),
-                )
-            )
-            # except clauses: emit as siblings at same depth.
-            # except_group_clause (PEP 654 `except*`) is treated identically
-            # to except_clause for cognitive/cyclomatic purposes — each arm
-            # is a +1 decision regardless of group vs single.
-            for child in node.children:
-                if child.type in ("except_clause", "except_group_clause"):
-                    exc_block = _block_of(child)
-                    exc_children: list[ControlFlowNode] = []
-                    if exc_block is not None:
-                        _collect_cfns_into(exc_block, file_path, depth + 1, exc_children)
-                    out.append(
-                        ControlFlowNode(
-                            kind=ControlFlowNodeKind.EXCEPT,
-                            source_range=_source_range(child, file_path),
-                            nesting_depth=depth,
-                            children=tuple(exc_children),
-                        )
-                    )
-            return
-
-        if kind == ControlFlowNodeKind.MATCH:
-            # MATCH is emitted as a marker with no children. Each case_clause
-            # becomes a sibling CASE at the same depth (parallel to TRY/EXCEPT
-            # siblings), and its body's CFNs hang off the CASE at depth+1.
-            out.append(
-                ControlFlowNode(
-                    kind=ControlFlowNodeKind.MATCH,
-                    source_range=_source_range(node, file_path),
-                    nesting_depth=depth,
-                    children=(),
-                )
-            )
-            match_body = node.child_by_field_name("body")
-            if match_body is not None:
-                for child in match_body.children:
-                    if child.type == "case_clause":
-                        # tree-sitter-python uses field name "consequence"
-                        # for the case body block.
-                        case_block = child.child_by_field_name("consequence")
-                        case_children: list[ControlFlowNode] = []
-                        if case_block is not None:
-                            _collect_cfns_into(case_block, file_path, depth + 1, case_children)
-                        out.append(
-                            ControlFlowNode(
-                                kind=ControlFlowNodeKind.CASE,
-                                source_range=_source_range(child, file_path),
-                                nesting_depth=depth,
-                                children=tuple(case_children),
-                            )
-                        )
-            return
-
-        # General case: leaf CFNs (boolean, ternary, comprehension) have no body
-        # to recurse into for CFN purposes. Compound CFNs (for, while, else, elif,
-        # except) use _block_of to find their body.
-        if kind in (
-            ControlFlowNodeKind.BOOLEAN_SEQUENCE,
-            ControlFlowNodeKind.TERNARY,
-            ControlFlowNodeKind.COMPREHENSION,
-        ):
-            out.append(
-                ControlFlowNode(
-                    kind=kind,
-                    source_range=_source_range(node, file_path),
-                    nesting_depth=depth,
-                    children=(),
-                )
-            )
-            return
-
-        # Remaining compound CFNs (for, while — elif/else/except handled above)
-        children_cfns = []
-        block = _block_of(node)
-        if block is not None:
-            _collect_cfns_into(block, file_path, depth + 1, children_cfns)
-        out.append(
-            ControlFlowNode(
-                kind=kind,
-                source_range=_source_range(node, file_path),
-                nesting_depth=depth,
-                children=tuple(children_cfns),
-            )
+    Parents are listed before their children and then built in reverse, so
+    every child is frozen before the parent that holds it, without recursion.
+    """
+    order: list[_PendingCfn] = []
+    stack = list(top)
+    while stack:
+        pending = stack.pop()
+        order.append(pending)
+        stack.extend(pending.kids)
+    built: dict[_PendingCfn, ControlFlowNode] = {}
+    for pending in reversed(order):
+        built[pending] = ControlFlowNode(
+            kind=pending.kind,
+            source_range=_source_range(pending.node, file_path),
+            nesting_depth=pending.depth,
+            children=tuple(built[kid] for kid in pending.kids),
         )
-        return
-
-    # Not a CFN — but descendants might contain CFNs (e.g., an
-    # expression_statement wrapping a ternary, or an assignment RHS with a
-    # comprehension). Recurse without changing depth.
-    for child in node.children:
-        _collect_cfns_rec(child, file_path, depth, out)
+    return [built[pending] for pending in top]
 
 
-def _collect_cfns_into(
-    container: Node, file_path: str, depth: int, out: list[ControlFlowNode]
-) -> None:
-    """Collect CFNs from a block node's direct children into `out`."""
-    for child in container.children:
-        _collect_cfns_rec(child, file_path, depth, out)
+def _walk_cfns(tasks: list[_Task], top: list[_PendingCfn], file_path: str) -> list[ControlFlowNode]:
+    """Run `tasks` to completion and return the finished nodes collected in `top`.
+
+    The output is deliberately flat where the grammar nests: ELIF and ELSE
+    follow their IF, EXCEPT follows its TRY and CASE follows its MATCH as
+    siblings at the same depth. Only a body's contents go one level deeper.
+    :func:`_walk_if` gives the exact order around an IF.
+
+    The walk uses an explicit stack, as :func:`_count_statements` does, and
+    not recursion. A recursive walk spends Python stack frames on every
+    syntax level, so one generated file with a long ``a + b + c + ...``
+    expression raised ``RecursionError`` and aborted a whole scan. Catching
+    that error per file was the alternative; it was rejected because it
+    drops a file the parser read without trouble.
+
+    Each task's follow-up tasks are pushed in reverse, so they pop in source
+    order and every output list receives its nodes in the order a recursive
+    walk would produce them. Serves FR-7 and FR-8.
+    """
+    stack = tasks[::-1]
+    while stack:
+        node, depth, out = stack.pop()
+        stack.extend(reversed(_walk_node(node, depth, out)))
+    return _freeze(top, file_path)
 
 
 def _collect_control_flow(body_node: Node, file_path: str) -> tuple[ControlFlowNode, ...]:
     """Walk a function body node emitting top-level CFNs at depth 0."""
-    out: list[ControlFlowNode] = []
-    _collect_cfns_into(body_node, file_path, 0, out)
-    return tuple(out)
+    top: list[_PendingCfn] = []
+    return tuple(_walk_cfns(_child_tasks(body_node, 0, top), top, file_path))
 
 
 def _is_docstring_node(node: Node) -> bool:
@@ -478,6 +535,91 @@ def _collect_identifiers(body_node: Node, source: bytes) -> tuple[str, ...]:
             continue
         stack.extend(node.children)
     return tuple(out)
+
+
+def _count_silent_handlers(body_node: Node, source: bytes) -> int:
+    """Count the ``except`` and ``except*`` handlers under `body_node` that swallow.
+
+    The walk visits every node under the body, so a silent handler nested
+    in another handler counts, and so does one inside a nested function or
+    a class defined in the body. :func:`_collect_functions` never emits
+    anything under a Function as a Function of its own, so stopping at a
+    nested scope would count that handler for no Function at all, and a
+    decorator wrapper or closure that swallows errors would be invisible.
+    Its statements already count toward the enclosing Function, and its
+    handlers now follow them. The TypeScript adapter applies the same
+    rule. Serves PZA-FR-7.
+    """
+    count = 0
+    stack: list[Node] = list(body_node.children)
+    while stack:
+        node = stack.pop()
+        if node.type in ("except_clause", "except_group_clause"):
+            block = _block_of(node)
+            if block is not None and all(
+                _is_silent_statement(stmt, source)
+                for stmt in block.children
+                if stmt.is_named and stmt.type != "comment"
+            ):
+                count += 1
+        stack.extend(node.children)
+    return count
+
+
+def _is_silent_statement(stmt: Node, source: bytes) -> bool:
+    """True when `stmt` lets a caught error vanish without acting on it.
+
+    Allowed: ``pass``, a bare ``...`` or string (Python's empty body), a
+    logging call, and a return of nothing, ``None``, ``False``, ``[]`` or
+    ``{}``. Anything else, ``raise`` and ``sys.exit`` included, means the
+    handler acts on the error. Serves PZA-FR-7.
+    """
+    named = [c for c in stmt.children if c.is_named]
+    if stmt.type == "pass_statement":
+        return True
+    if stmt.type == "return_statement":
+        return not named or (len(named) == 1 and _is_empty_value(named[0]))
+    if stmt.type != "expression_statement" or len(named) != 1:
+        return False
+    expr = named[0]
+    return expr.type in ("ellipsis", "string") or (
+        expr.type == "call" and _is_logging_call(expr, source)
+    )
+
+
+def _is_empty_value(node: Node) -> bool:
+    """True for ``None``, ``False``, ``[]`` and ``{}``."""
+    if node.type in ("none", "false"):
+        return True
+    return node.type in ("list", "dictionary") and not any(c.is_named for c in node.children)
+
+
+def _is_logging_call(call: Node, source: bytes) -> bool:
+    """True for ``print(...)`` and for ``<any>.<logging method>(...)``."""
+    func = call.child_by_field_name("function")
+    if func is None:
+        return False
+    if func.type == "identifier":
+        return _text(func, source) == "print"
+    if func.type == "attribute":
+        attr = func.child_by_field_name("attribute")
+        return attr is not None and _text(attr, source) in LOGGING_METHOD_NAMES
+    return False
+
+
+def _docstring(block: Node, source: bytes) -> str | None:
+    """Return the docstring text of a function or class body, or None.
+
+    Only a plain string as the first statement is a docstring, matching
+    CPython; comments before it are skipped because they are not
+    statements. The quotes and prefix are dropped by joining the
+    ``string_content`` parts. Serves PZA-FR-7.
+    """
+    first = next((c for c in block.children if c.is_named and c.type != "comment"), None)
+    if first is None or not _is_docstring_node(first):
+        return None
+    string = next(c for c in first.children if c.is_named)
+    return "".join(_text(c, source) for c in string.children if c.type == "string_content")
 
 
 def _classify_delegation(
@@ -692,9 +834,77 @@ def _decorator_qname_suffix(fn_node: Node, source: bytes) -> str:
     return ""
 
 
+def _unique_qualified_name(
+    node: Node, name: str, enclosing_class: str | None, source: bytes, seen: set[str]
+) -> str:
+    """Return the qualified name for `node`, made unique against `seen`, and record it.
+
+    Property accessors are told apart by :func:`_decorator_qname_suffix`
+    first; any other duplicate falls back to a line suffix, so the first
+    occurrence keeps the bare name.
+    """
+    base_qname = f"{enclosing_class}.{name}" if enclosing_class else name
+    qualified = base_qname + _decorator_qname_suffix(node, source)
+    if qualified in seen:
+        qualified = f"{qualified}@L{node.start_point[0] + 1}"
+    seen.add(qualified)
+    return qualified
+
+
+def _function_node(
+    node: Node,
+    name: str,
+    qualified: str,
+    enclosing_class: str | None,
+    source: bytes,
+    file_path: str,
+) -> FunctionDefNode:
+    """Project one ``function_definition`` into a ``FunctionDefNode``.
+
+    A definition with no body (only after a syntax error) keeps every
+    body-derived field at its dataclass default, which is what each
+    per-field ``None`` check used to produce one field at a time.
+    """
+    params = _extract_parameter_names(node, source)
+    body_node = node.child_by_field_name("body")
+    if body_node is None:
+        return FunctionDefNode(
+            name=name,
+            qualified_name=qualified,
+            enclosing_class=enclosing_class,
+            source_range=_source_range(node, file_path),
+            ast_hash=hash_ast_sexp(_sexp(node)),
+            parameter_names=params,
+            doc_quality=classify_doc_quality(None, name, params),
+        )
+    return FunctionDefNode(
+        name=name,
+        qualified_name=qualified,
+        enclosing_class=enclosing_class,
+        source_range=_source_range(node, file_path),
+        ast_hash=hash_ast_sexp(_sexp(node)),
+        parameter_names=params,
+        control_flow=_collect_control_flow(body_node, file_path),
+        statement_count=_count_statements(body_node),
+        identifier_names=_collect_identifiers(body_node, source),
+        delegation_kind=_classify_delegation(body_node, source, params),  # Slice 4b
+        silent_exception_count=_count_silent_handlers(body_node, source),
+        doc_quality=classify_doc_quality(_docstring(body_node, source), name, params),
+    )
+
+
 def _collect_functions(
     tree: Tree, source: bytes, file_path: str
 ) -> list[tuple[FunctionDefNode, Node]]:
+    """Return every top-level Function and method in `tree`, each beside its tree node.
+
+    The tree node rides along so :func:`_collect_call_sites` can map byte
+    ranges to callers without a second walk. Nested functions are not
+    entered: their body belongs to the enclosing Function (Slice 2). The
+    first of two same-named definitions keeps the bare name and later ones
+    take an ``@L<line>`` suffix, so artifact names stay unique. Serves FR-1
+    and PZA-FR-7.
+    """
     out: list[tuple[FunctionDefNode, Node]] = []
     seen_qnames: set[str] = set()
     stack: list[tuple[Node, str | None]] = [(tree.root_node, None)]
@@ -702,48 +912,11 @@ def _collect_functions(
         node, enclosing_class = stack.pop()
         if node.type == "function_definition":
             name_node = node.child_by_field_name("name")
-            if name_node is None:
-                continue
-            name = _text(name_node, source)
-            base_qname = f"{enclosing_class}.{name}" if enclosing_class else name
-            qualified = base_qname + _decorator_qname_suffix(node, source)
-            if qualified in seen_qnames:
-                # Fallback for non-property duplicates: append a line
-                # suffix. First occurrence keeps the bare name; later
-                # duplicates carry the line number.
-                qualified = f"{qualified}@L{node.start_point[0] + 1}"
-            seen_qnames.add(qualified)
-            params = _extract_parameter_names(node, source)
-            body_node = node.child_by_field_name("body")
-            control_flow = (
-                _collect_control_flow(body_node, file_path) if body_node is not None else ()
-            )
-            statement_count = _count_statements(body_node) if body_node is not None else 0
-            identifier_names = (
-                _collect_identifiers(body_node, source) if body_node is not None else ()
-            )
-            delegation_kind = (
-                _classify_delegation(body_node, source, params)
-                if body_node is not None
-                else DelegationKind.NONE
-            )
-            out.append(
-                (
-                    FunctionDefNode(
-                        name=name,
-                        qualified_name=qualified,
-                        enclosing_class=enclosing_class,
-                        source_range=_source_range(node, file_path),
-                        ast_hash=hash_ast_sexp(_sexp(node)),
-                        parameter_names=params,
-                        control_flow=control_flow,
-                        statement_count=statement_count,
-                        identifier_names=identifier_names,
-                        delegation_kind=delegation_kind,  # Slice 4b
-                    ),
-                    node,
-                )
-            )
+            if name_node is not None:
+                name = _text(name_node, source)
+                qualified = _unique_qualified_name(node, name, enclosing_class, source, seen_qnames)
+                fn = _function_node(node, name, qualified, enclosing_class, source, file_path)
+                out.append((fn, node))
             # Do not recurse into nested functions for Slice 2
             continue
         new_enclosing = enclosing_class
@@ -761,6 +934,11 @@ def _collect_classes(
     file_path: str,
     functions: tuple[FunctionDefNode, ...],
 ) -> list[ClassDefNode]:
+    """Return a Class for every class definition in `tree`, at any depth.
+
+    Each Class carries the qualified names of the `functions` it encloses and
+    the doc quality of its docstring.
+    """
     out: list[ClassDefNode] = []
     method_index: dict[str, list[str]] = {}
     for fn in functions:
@@ -775,12 +953,15 @@ def _collect_classes(
             if name_node is None:
                 continue
             name = _text(name_node, source)
+            class_body = node.child_by_field_name("body")
+            doc = _docstring(class_body, source) if class_body is not None else None
             out.append(
                 ClassDefNode(
                     name=name,
                     source_range=_source_range(node, file_path),
                     ast_hash=hash_ast_sexp(_sexp(node)),
                     method_qualified_names=tuple(method_index.get(name, ())),
+                    doc_quality=classify_doc_quality(doc, name, ()),
                 )
             )
         stack.extend(node.children)
@@ -792,6 +973,16 @@ def _collect_call_sites(
     file_path: str,
     fn_with_nodes: list[tuple[FunctionDefNode, Node]],
 ) -> list[CallSiteNode]:
+    """Return every call inside a Function, with its caller and whether it resolves in-file.
+
+    The caller is the smallest Function whose byte range holds the call, so
+    a call in a method is not credited to its class. A call resolves when it
+    names a top-level Function or a method of the caller's own class; that
+    is all intra-file resolution can know without type flow (NFR-21). With
+    no Functions there is no tree node to reach the root from, so module
+    calls in a file with no Functions are not reported. Serves FR-1 and
+    NFR-21.
+    """
     # Build byte-range → qualified_name map directly from the tuples — zero extra tree walks.
     ranges: list[tuple[int, int, str]] = [
         (tree_node.start_byte, tree_node.end_byte, fn.qualified_name)

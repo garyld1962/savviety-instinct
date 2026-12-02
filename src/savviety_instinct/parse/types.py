@@ -7,6 +7,7 @@ not raw tree-sitter nodes, so adding a new language is an adapter-only change.
 Slice 2 populated `FunctionDefNode`, `ClassDefNode`, and `CallSiteNode`.
 Slice 3 adds `ControlFlowNode` + `FunctionDefNode.control_flow` for
 cyclomatic / cognitive / statement_count metric computation.
+Serves FR-1 and FR-7.
 """
 
 from __future__ import annotations
@@ -18,6 +19,14 @@ from savviety_instinct.core.types import Language, SourceRange
 
 
 class ParseErrorKind(StrEnum):
+    """Why a file, or part of it, did not parse cleanly.
+
+    [inferred] ``IO`` is separate from ``SYNTAX`` because an unreadable
+    file yields no partial output, while a syntax error still carries
+    whatever tree-sitter recovered. ``UNSUPPORTED_CONSTRUCT`` covers
+    arch §9's "skip and note" case. Serves FR-5 and NFR-22.
+    """
+
     SYNTAX = "syntax"
     UNSUPPORTED_CONSTRUCT = "unsupported_construct"
     IO = "io"
@@ -36,6 +45,8 @@ class DelegationKind(StrEnum):
     ASSIGN_DELEGATE: body is `x = f(args); return x` with the same argument rules.
     WRAPPER_NO_TRANSFORM: body is a bare call expression statement (no return,
         no assign) like `f(args)`.
+
+    Serves FR-7 and FR-8.
     """
 
     NONE = "none"
@@ -44,13 +55,43 @@ class DelegationKind(StrEnum):
     WRAPPER_NO_TRANSFORM = "wrapper_no_transform"
 
 
+class DocQualityKind(StrEnum):
+    """How much a Function's or Class's doc comment tells the reader.
+
+    Three values rather than a boolean, because a doc that only restates
+    the symbol's name and parameters (``PARROT``) is no more help than no
+    doc, yet it is a different fix: rewrite it rather than write one.
+    Computed by :func:`savviety_instinct.parse.doc_quality.classify_doc_quality`
+    so both languages share one rule. Serves PZA-FR-7.
+    """
+
+    #: The symbol has no doc comment.
+    MISSING = "missing"
+    #: The doc comment only restates the symbol's name and parameters.
+    PARROT = "parrot"
+    #: The doc comment says more than the name and parameters do.
+    REASONED = "reasoned"
+
+
+LOGGING_METHOD_NAMES: frozenset[str] = frozenset(
+    {"debug", "info", "warning", "warn", "error", "exception", "critical", "fatal", "log"}
+)
+"""Method names that make a call a logging call in a swallowed handler.
+
+Matched on the method name alone, whatever the receiver (``logger``,
+``self.log``, ``this.logger``), because receivers are named freely while
+the standard method names are not. Held here so both adapters apply one
+list. Serves PZA-FR-7.
+"""
+
+
 class ControlFlowNodeKind(StrEnum):
     """Domain-neutral control-flow constructs.
 
     Per-language adapters map their native AST node types to these kinds.
     The set is intentionally small and stable — metrics reason about these
     kinds, not tree-sitter node types. New kinds require a coordinated
-    metric_version bump.
+    metric_version bump. Serves FR-7 and FR-8.
     """
 
     IF = "if"
@@ -77,6 +118,7 @@ class ControlFlowNode:
     function body, 1 means inside one control structure, etc. Metrics that need
     their own nesting semantics (cognitive_complexity) recompute via rules
     rather than relying on this cached value — it's informational.
+    Serves FR-7.
     """
 
     kind: ControlFlowNodeKind
@@ -87,6 +129,13 @@ class ControlFlowNode:
 
 @dataclass(frozen=True, slots=True)
 class ParseError:
+    """One problem found while parsing, carried on the result instead of raised.
+
+    Errors are data so a bad file is logged and counted while the run
+    continues (arch §9). ``source_range`` is ``None`` for I/O failures,
+    which have no location. Serves FR-5 and NFR-10.
+    """
+
     kind: ParseErrorKind
     message: str
     source_range: SourceRange | None
@@ -94,7 +143,13 @@ class ParseError:
 
 @dataclass(frozen=True, slots=True)
 class FunctionDefNode:
-    """A callable definition: free function, lambda, or method."""
+    """A callable definition: free function, lambda, or method.
+
+    Every field past ``parameter_names`` has a default so constructors
+    written before a slice added that field stay valid. Fields hold
+    values precomputed during the parse walk so no metric walks the tree
+    again. Serves FR-7.
+    """
 
     name: str
     qualified_name: str
@@ -121,25 +176,64 @@ class FunctionDefNode:
     # Defaults to NONE so existing Slice 3/4a tests that construct
     # FunctionDefNode directly don't need to pass this field.
     delegation_kind: DelegationKind = DelegationKind.NONE
+    silent_exception_count: int = 0
+    """Handlers in this body that swallow the error, never negative.
+
+    A handler counts when it neither re-raises, throws nor exits and its
+    body is empty, ``pass``, only logging calls, or a return of an empty
+    value. A handler inside a nested function, callback or class defined
+    in this body counts here too: both adapters walk every node under the
+    body, and nothing under a Function is emitted as a Function of its
+    own, so this is the only count such a handler can reach. Serves
+    PZA-FR-7.
+    """
+    doc_quality: DocQualityKind = DocQualityKind.MISSING
+    """The verdict on this Function's docstring or leading doc comment.
+
+    Defaults to ``MISSING`` so constructors written before PZA-FR-7 stay
+    valid. Serves PZA-FR-7.
+    """
 
     @property
     def is_method(self) -> bool:
         """Derived from `enclosing_class`; avoids the inconsistent-state risk of a
-        separate boolean that could disagree with `enclosing_class`."""
+        separate boolean that could disagree with `enclosing_class`.
+
+        Serves FR-7.
+        """
         return self.enclosing_class is not None
 
 
 @dataclass(frozen=True, slots=True)
 class ClassDefNode:
+    """A class definition and the qualified names of its methods.
+
+    [inferred] Methods are referenced by qualified name rather than
+    nested ``FunctionDefNode`` objects so ``ParseResult.functions``
+    stays the single flat list that function metrics iterate.
+    Serves FR-7.
+    """
+
     name: str
     source_range: SourceRange
     ast_hash: str
     method_qualified_names: tuple[str, ...]
+    doc_quality: DocQualityKind = DocQualityKind.MISSING
+    """The verdict on this Class's docstring or leading doc comment.
+
+    Defaults to ``MISSING`` so constructors written before PZA-FR-7 stay
+    valid. Serves PZA-FR-7.
+    """
 
 
 @dataclass(frozen=True, slots=True)
 class CallSiteNode:
-    """A single invocation. Intra-file resolution only in Slice 2."""
+    """A single invocation. Intra-file resolution only in Slice 2.
+
+    ``is_resolved`` records whether the callee was found in the same
+    file, so graph metrics can report lower confidence for edges they
+    cannot follow (arch §9). Serves NFR-21.
+    """
 
     callee_name: str
     source_range: SourceRange
@@ -149,6 +243,15 @@ class CallSiteNode:
 
 @dataclass(frozen=True, slots=True)
 class ParseResult:
+    """Everything one adapter extracted from one file.
+
+    Partial output is kept alongside ``errors`` rather than discarded,
+    so a file with a syntax error still contributes what parsed.
+    [inferred] Tuples keep the result immutable, so the order the
+    adapter emitted is the order every consumer sees. Serves FR-5
+    and FR-9.
+    """
+
     file_path: str
     language: Language
     functions: tuple[FunctionDefNode, ...]
@@ -167,6 +270,6 @@ class ParseResult:
         Note: a `False` result may still carry partial output in `functions`,
         `classes`, and `call_sites` — tree-sitter extracts what it can even
         when syntax errors are present. Callers that short-circuit on `not ok`
-        will drop that partial data silently.
+        will drop that partial data silently. Serves FR-5.
         """
         return not self.errors

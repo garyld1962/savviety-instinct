@@ -1,0 +1,103 @@
+{
+  "id": "polyglot-zombie-alignment--20261201T214154Z/checkpoint/r1",
+  "absence_claims": [
+    {
+      "claim": "No mismatch with the plan intent found: .ts and .tsx parsed with 0 files with errors (including a bare & in JSX text), node_modules and .js skipped, index 75 equals the weighted sub-scores (25+25+0+15+10.005), hotspots ranked two-signal first, exit codes 0/1/2 as expected",
+      "surface": "instinct zombie on the scratch project (JSON, rich, --lang, --fail-above, single file, missing path, unknown language)"
+    },
+    {
+      "claim": "Output was byte-identical across runs and the index 43 matches the weighted sub-scores (43.365 rounded)",
+      "surface": "instinct zombie tests/fixtures --format json, two runs"
+    },
+    {
+      "claim": "The scans wrote nothing: git status was unchanged and no .instinct directory appeared in the scanned scratch project",
+      "surface": "Working tree and scanned directory after zombie scans"
+    },
+    {
+      "claim": "Prints the tool version and all nine registered metric versions, exit 0",
+      "surface": "instinct --version"
+    }
+  ],
+  "components": [
+    "Repo config and CI",
+    "Docs and decisions",
+    "Parse adapter and Python parser",
+    "TypeScript parser",
+    "Zombie parse signals",
+    "Analyze pipeline, metrics and rules",
+    "Zombie report",
+    "CLI",
+    "Package-wide standards and audits"
+  ],
+  "considered_rejected": [
+    "scan_root is an absolute path in JSON when the argument is absolute: rejected, the plan says scan_root echoes the argument as typed, and hotspot file paths stayed relative with forward slashes",
+    "swallowed_pulse tripped 0 of 75 on tests/fixtures: rejected as a fault, the scratch project with an empty TS catch and a Python `except: pass` tripped 2 of 4, so detection works; the fixture zombie cases were not traced individually",
+    "`instinct run --help` still says 'Analyze Python code': not reported, the plan intent puts TypeScript behind the adapter registry and the zombie command, and I did not run `instinct run` on TypeScript to show a behaviour mismatch"
+  ],
+  "findings": [],
+  "inspected": [
+    "Presence of /home/gary/repos/instinct/.jev-gate.toml (file does not exist)",
+    "git diff --stat ce52f1f..HEAD (161 files, product source touched)",
+    "`uv run instinct --version` output and exit code",
+    "`uv run instinct zombie --help`",
+    "`uv run instinct zombie tests/fixtures --format json --top 5` run twice and byte-compared",
+    "`uv run instinct zombie` on a scratch project with src/svc.ts, src/View.tsx, src/job.py, node_modules/x/i.ts and src/skip.js: JSON and rich output",
+    "`--lang typescript`, `--fail-above 5`, single .tsx file path, missing path, and unknown `--lang ruby` on the same scratch project",
+    "git status before and after the scans, and the scratch project directory listing after the scans",
+    "Plan line 358 on scan_root (read only to confirm that an absolute scan_root echoes the argument as typed)",
+    "uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src",
+    "uv run instinct --version",
+    "uv run pytest tests/test_cli_version.py -q --no-cov",
+    "uv run pytest -q --no-cov",
+    "uv build",
+    "git ls-files --error-unmatch CLAUDE.md",
+    "rg -q '^default_branch: master$' CLAUDE.md",
+    "rg -q 'mypy src' .github/workflows/ci.yml && rg -q 'ruff format --check' .github/workflows/ci.yml && rg -q 'instinct --version' .github/workflows/ci.yml && rg -q 'uv build' .github/workflows/ci.yml",
+    "test -f docs/decisions/INDEX.md",
+    "for n in 001 002 003 004 005 006 007 008 009 010; do rg -q \"ADR-$n\" docs/decisions/INDEX.md || exit 1; done",
+    "git diff --quiet master -- docs/01-locked-decisions.md docs/02-prd.md docs/03-executive-summary.md docs/04-architecture-spec.md docs/05-metric-catalog.md",
+    "uv run pytest tests/test_parse_adapter.py tests/test_analyze_pipeline.py tests/test_analyze_persistence.py -q --no-cov",
+    "uv run python -c \"from savviety_instinct.parse.adapter import get_adapter; assert get_adapter('.py').language.value == 'python'\"",
+    "uv run pytest tests/test_docstring_standard.py -q --no-cov",
+    "rg -q '\\[inferred\\]' src/savviety_instinct",
+    "uv run python -c \"import tree_sitter, tree_sitter_python, tree_sitter_typescript; from tree_sitter import Language, Parser; Parser(Language(tree_sitter_python.language())); Parser(Language(tree_sitter_typescript.language_typescript())); Parser(Language(tree_sitter_typescript.language_tsx()))\"",
+    "rg -q 'language_tsx' CLAUDE.md",
+    "rg -q 'tree_sitter_typescript' .github/workflows/ci.yml",
+    "rg -q '\"tree-sitter>=0.22,<0.24\"' pyproject.toml && rg -q '\"tree-sitter-python==0.23.\\*\"' pyproject.toml",
+    "uv run pytest tests/test_analyze_rules.py -q --no-cov",
+    "uv run python -c \"from savviety_instinct.analyze.rules import load_cognitive_rules; from savviety_instinct.core.types import Language; from savviety_instinct.parse.types import ControlFlowNodeKind; r = load_cognitive_rules(Language.TYPESCRIPT); assert set(r.increments) == set(ControlFlowNodeKind)\"",
+    "git diff --quiet master -- src/savviety_instinct/core/cognitive_rules/python.yaml",
+    "uv run python -c \"from savviety_instinct.parse.types import ControlFlowNodeKind; assert len(ControlFlowNodeKind) == 12\"",
+    "uv run pytest tests/test_parse_typescript.py tests/test_parse_adapter.py -q --no-cov",
+    "uv run python -c \"from savviety_instinct.parse.adapter import get_adapter; a = {e: get_adapter(e) for e in ('.ts', '.mts', '.cts', '.tsx')}; assert a['.ts'].name == a['.mts'].name == a['.cts'].name == 'typescript'; assert a['.tsx'].name == 'tsx'; assert all(x.language.value == 'typescript' for x in a.values())\"",
+    "uv run pytest tests/test_parse_typescript_properties.py tests/integration/test_typescript_metrics.py -q --no-cov",
+    "uv run pytest tests/test_parse_silent_exceptions.py tests/test_parse_doc_quality.py -q --no-cov",
+    "uv run python -c \"from savviety_instinct.parse.types import DocQualityKind; assert [k.value for k in DocQualityKind] == ['missing', 'parrot', 'reasoned']\"",
+    "uv run pytest tests/test_report_zombie.py tests/test_report_zombie_properties.py -q --no-cov",
+    "uv run pytest tests/test_cli_zombie.py tests/test_no_network.py -q --no-cov",
+    "uv run instinct zombie tests/fixtures --format json | uv run python -c \"import json, sys; d = json.load(sys.stdin); assert list(d)[:6] == ['tool_version', 'scan_root', 'languages', 'heuristic', 'zombie_index', 'band']; assert len(d['sub_scores']) == 5; assert d['scan_root'] == 'tests/fixtures'\"",
+    "a=$(uv run instinct zombie tests/fixtures --format json | sha256sum); b=$(uv run instinct zombie tests/fixtures --format json | sha256sum); test \"$a\" = \"$b\"",
+    "d=$(mktemp -d); uv run instinct zombie \"$d\" && { uv run instinct zombie \"$d\" --fail-above 100; test $? -eq 1; }",
+    "uv run instinct zombie /nonexistent-path-for-instinct",
+    "uv run instinct run --help",
+    "uv run instinct zombie src/ --fail-above 19",
+    "uv run pytest tests/test_docstring_standard.py tests/test_self_audit.py -q --no-cov",
+    "rg -q 'instinct zombie src/ --fail-above 19' .github/workflows/ci.yml",
+    "uv run pytest tests/test_report_zombie.py -q --no-cov",
+    "test -f docs/size-check.md",
+    "uv run pytest",
+    "git diff --quiet master -- src/savviety_instinct/storage/migrations"
+  ],
+  "not_verified": [
+    "jev-gate invariant check: skipped because .jev-gate.toml does not exist, so there are no invariants to pass; verify_code_invariants was not called and the server's live status was not checked",
+    "Lint, build, tests and the plan's acceptance checks: not rerun, per the task",
+    "`instinct run` with persistence (changed analyze/persistence.py and storage/**): only its --help was read, the command was not exercised",
+    "scripts/size_check.py: not run",
+    "CI workflow .github/workflows/ci.yml: not exercised",
+    "Unreadable-file handling and zero-network behaviour of `instinct zombie`: not exercised by hand",
+    "Correctness of individual metric values for TypeScript (cognitive, NPath, nesting): only the tripped signals on the scratch project were sanity-checked, not exact values"
+  ],
+  "outcome": "Approve",
+  "round": 1,
+  "stage": "Checkpoint"
+}

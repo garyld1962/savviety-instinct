@@ -1,0 +1,23 @@
+{
+  "id": "I-34a43c6395",
+  "fingerprint": {
+    "file": "src/savviety_instinct/analyze/pipeline.py",
+    "rule": "abstraction",
+    "source": "professional-review",
+    "target": "_discover_files"
+  },
+  "level": "low",
+  "level_set_by": "run",
+  "state": "Dismissed",
+  "summary": "File discovery lives here and is reimplemented in cli/zombie.py, so the two walks have already drifted: the zombie walk does not skip test files or honor suppress patterns.",
+  "consequence": "Nothing goes wrong for users. The zombie walk includes test files on purpose, as the PRD requires.",
+  "evidence": "src/savviety_instinct/analyze/pipeline.py:127: pipeline.py:127 _discover_files plus _is_skipped_by_default (test files, SKIP_DIRS) versus cli/zombie.py:80 discover, which only prunes SKIP_DIRS and .d.ts.",
+  "fix": null,
+  "first_seen": "polyglot-zombie-alignment--20261201T214154Z",
+  "sightings": [
+    "polyglot-zombie-alignment--20261201T214154Z"
+  ],
+  "fixed_by": null,
+  "duplicate_of": null,
+  "notes": []
+}

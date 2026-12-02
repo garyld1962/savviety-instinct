@@ -1,0 +1,23 @@
+{
+  "id": "I-77194f74a4",
+  "fingerprint": {
+    "file": "src/savviety_instinct/cli/zombie.py",
+    "rule": "forethought",
+    "source": "professional-review",
+    "target": "scan"
+  },
+  "level": "medium",
+  "level_set_by": "run",
+  "state": "Open",
+  "summary": "A file that cannot be read is skipped, but an adapter exception on odd input would abort the whole scan.",
+  "consequence": "A user running `instinct zombie` on a repo where one file trips an adapter bug gets a crash with no report, rather than a report with that file skipped.",
+  "evidence": "src/savviety_instinct/cli/zombie.py:107: cli/zombie.py:122-127 wraps only read_bytes in try/except OSError; parse_source and compute at :128-140 are unguarded.",
+  "fix": null,
+  "first_seen": "polyglot-zombie-alignment--20261201T214154Z",
+  "sightings": [
+    "polyglot-zombie-alignment--20261201T214154Z"
+  ],
+  "fixed_by": null,
+  "duplicate_of": null,
+  "notes": []
+}

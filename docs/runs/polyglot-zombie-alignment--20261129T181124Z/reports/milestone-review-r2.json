@@ -1,0 +1,83 @@
+{
+  "id": "polyglot-zombie-alignment--20261129T181124Z/milestone-review/r2",
+  "absence_claims": [
+    {
+      "claim": "scan has one try/except, around path.read_bytes (OSError); nothing catches an exception from parse_source, build_artifacts or metric.compute.",
+      "surface": "src/savviety_instinct/cli/zombie.py"
+    },
+    {
+      "claim": "No unescaped report string is passed to a Rich table cell in render_rich: all five string cells go through rich.markup.escape.",
+      "surface": "src/savviety_instinct/cli/zombie.py"
+    },
+    {
+      "claim": "No test scans a file whose parse raises (deeply nested expression) and none asserts a ravioli trip for a file in a subdirectory.",
+      "surface": "tests/test_cli_zombie.py"
+    },
+    {
+      "claim": "_walk_if does not skip comment nodes when it picks the first named child of the else_clause.",
+      "surface": "src/savviety_instinct/parse/typescript.py lines 189-220"
+    }
+  ],
+  "components": [
+    "Repo config, CI and dependencies",
+    "Docs: decisions and traceability",
+    "Size check script",
+    "Parse adapter and Python parser",
+    "TypeScript parser",
+    "Analyze pipeline, rules and metrics",
+    "Zombie report",
+    "CLI",
+    "Package-wide standards and audits"
+  ],
+  "considered_rejected": [
+    "tests/test_cli_zombie.py test_rich_output_labels_heuristic still asserts only two strings: the fault raised against it was that no test pinned the rich tables, counts line or hotspot row; test_rich_output_shows_sub_scores_counts_and_hotspot_row now pins each, so the fault is gone and the old test is not re-raised.",
+    "A doc comment on the same line as earlier code, above a decorated method (`x = 1; /** doc */` then `@Get()` `four() {}`), is classed MISSING: this is the documented _owns_line rule, the same as for undecorated members.",
+    "render_rich leaves the `Zombie Index: N (BAND)` line and the counts line unescaped: both are built from integers and a closed enum, so no bracketed user text reaches them.",
+    "Rich wraps long hotspot cells at the default 80 columns: a display matter, the data is intact; the new tests set COLUMNS=200 to keep rows on one line.",
+    "Mutation exercise on report/zombie.py _score_function: flipping `cognitive > COGNITIVE_THRESHOLD` to `>=` is caught by test_cognitive_black_holes_trip_on_either_threshold (cognitive=25, npath=200 at thresholds, no trip), so no survives-mutation finding there.",
+    "Security: the only untrusted input is the path argument and file contents under it; discover walks with os.walk (does not follow directory symlinks), files are read as bytes and parsed, nothing is written or executed, and hotspot cells are now escaped before Rich, so no injection or traversal finding.",
+    "CI workflow change adds lint, build, pytest and probe steps only; no new secrets, permissions or third-party actions.",
+    "Commits past Task 4 (TypeScript adapter, zombie report, CLI) are in the diff although the plan-progress note says only tasks 1-4 ran: reviewed as present; nothing was raised for absent work."
+  ],
+  "findings": [
+    "F-4",
+    "F-5",
+    "F-6",
+    "F-7"
+  ],
+  "inspected": [
+    "Profile .claude/skills/domain-review/profiles/breakpoint.yaml (concept/security, concept/correctness, concept/tests always; concept/skill-prose conditional, not selected: no skill prose file in the diff; severity_bump tests minor->major)",
+    "Domain prompts concept/correctness.md, concept/tests.md, concept/security.md",
+    "Fix commits 3d55d0c, e25197c, f2ecef5: full diff of src and tests (git diff 8a9e3b6..HEAD)",
+    "src/savviety_instinct/cli/zombie.py (full file at HEAD)",
+    "src/savviety_instinct/parse/typescript.py lines 40-330 and 528-602 (_walk_if, _walk_switch, _walk_try, _walk_cfns, _count_statements, _STATEMENT_NODE_TYPES, _owns_line, _leading_doc)",
+    "src/savviety_instinct/analyze/pipeline.py build_artifacts (lines 149-182)",
+    "src/savviety_instinct/report/zombie.py lines 255-420 (_index_metrics, _clone_hashes, _score_function, _file_trips, compute counts)",
+    "tests/test_cli_zombie.py (full file at HEAD)",
+    "tests/test_parse_doc_quality.py (the decorator cases added by e25197c)",
+    "tests/test_report_zombie.py (test names and threshold lines by grep only)",
+    ".github/workflows/ci.yml, .gitignore, pyproject.toml, scripts/size_check.py (diffs)",
+    "Security sweep: grep of every added line in the diff (uv.lock, docs/runs and docs/decisions left out) for subprocess, eval/exec, pickle, yaml.load, shell=True, socket, HTTP clients, secrets and file writes; the only hits are test fixtures writing under tmp_path and prose",
+    "Runtime probe (read-only, scratchpad): TypeScript adapter on `else /* c */ if`, `else // c {..}`, classic for vs for...of, decorated methods and classes with doc comments, and a 600-term `+` chain; Python adapter on the same chain",
+    "Runtime probe: `uv run instinct zombie` on a scratchpad tree with a 600-term expression (traceback, exit 1) and on a path `app/[id]/ok.py` in rich format (brackets kept)",
+    "uv run pytest tests/test_cli_zombie.py tests/test_parse_doc_quality.py: 50 passed"
+  ],
+  "not_verified": [
+    "Controller/worker split: this subagent has no agent-dispatch tool, so the three Domain lenses were applied in one session, not by separate workers",
+    "jev-gate invariant pre-audit: skipped (not called from this subagent)",
+    "Change Kind script ../validate-plan/scripts/change_kind.py: not run; no changed file sits under a skill prose path, judged from the file list",
+    "Full test suite: only tests/test_cli_zombie.py and tests/test_parse_doc_quality.py were run this round",
+    "Not re-opened this round (earlier round's reading stands, no new claim made): src/savviety_instinct/parse/python.py, parse/doc_quality.py, parse/adapter.py, parse/types.py, parse/hashing.py, analyze/persistence.py, analyze/rules.py, analyze/metrics/*, core/cognitive_rules/typescript.yaml, core/types.py, cli/app.py, config/*, graph/*, storage/*, package __init__ files",
+    "Not opened this round: tests/test_parse_typescript.py, tests/test_parse_typescript_properties.py, tests/test_parse_silent_exceptions.py, tests/test_report_zombie_properties.py, tests/integration/test_typescript_metrics.py, tests/test_analyze_pipeline.py, tests/test_analyze_rules.py, tests/test_parse_adapter.py, tests/test_docstring_standard.py, tests/test_no_network.py, tests/test_cli_version.py",
+    "tests/test_report_zombie.py: test bodies not read, only names and threshold lines",
+    "tests/fixtures/typescript/*: not opened; dialect/typescript-types overlay not applied to them (they are parser inputs)",
+    "uv.lock: diff not opened",
+    "CLAUDE.md diff: only the lines the security grep hit",
+    "scripts/size_check.py REFERENCE_COMMITS: SHAs not checked against upstream (needs network)",
+    "Windows behaviour of the module-path join in scan: reasoned from pathlib semantics and the unchanged code, not run on Windows",
+    "typescript.py lines 330-527 and 603-860: not re-read this round"
+  ],
+  "outcome": "Approve",
+  "round": 2,
+  "stage": "Milestone review"
+}

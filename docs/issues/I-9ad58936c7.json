@@ -1,0 +1,23 @@
+{
+  "id": "I-9ad58936c7",
+  "fingerprint": {
+    "file": "src/savviety_instinct/parse/typescript.py",
+    "rule": "silent-wrong-answer",
+    "source": "adversarial-review",
+    "target": "_collect_functions"
+  },
+  "level": "high",
+  "level_set_by": "run",
+  "state": "Fixed",
+  "summary": "A callback passed to a call at module level (`export const task = memo(() => {...})`, as with React memo/forwardRef or HOC wrappers) has no enclosing Function, so its body and its signals are dropped from the scan entirely instead of counting toward anything.",
+  "consequence": "In TSX codebases, components wrapped at module level (`export const X = memo(() => ...)`, `forwardRef(...)`, HOCs) drop out of the scan with all their signals, so users get a Zombie Index that misses a common component form.",
+  "evidence": "src/savviety_instinct/parse/typescript.py:1117: Raised by the Architect; reproduced: `function memo<T>(fn: T): T { return fn; } export const task = memo(() => { try { JSON.parse(\"bad\"); } catch {} });` yields only Function `memo` with silent_exception_count 0. Removing the `memo(...)` wrapper makes `task` a scored Function with a swallowed handler. The design rule 'anonymous callbacks count toward the enclosing Function' has no fallback when there is no enclosing Function.",
+  "fix": "Give a module-level callback whose call result is bound by a variable_declarator the binding's name (for example `task`), or document the gap as an accepted limitation in the plan; add a test either way.",
+  "first_seen": "polyglot-zombie-alignment--20261201T214154Z",
+  "sightings": [
+    "polyglot-zombie-alignment--20261201T214154Z"
+  ],
+  "fixed_by": "6b7125d682d7c35e0d9551ba1d8281a4f1ba6734",
+  "duplicate_of": null,
+  "notes": []
+}

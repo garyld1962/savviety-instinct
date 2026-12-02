@@ -1,0 +1,23 @@
+{
+  "id": "I-d004082c8e",
+  "fingerprint": {
+    "file": "src/savviety_instinct/report/zombie.py",
+    "rule": "abstraction",
+    "source": "professional-review",
+    "target": "_index_metrics"
+  },
+  "level": "medium",
+  "level_set_by": "run",
+  "state": "Open",
+  "summary": "Scoring reads metric values by string name, so renaming or adding a metric breaks the report silently instead of at import or type-check time.",
+  "consequence": "If a metric id is renamed, the zombie report treats that metric as absent and silently stops tripping its signal. Maintainers would see under-scored reports, not an error.",
+  "evidence": "src/savviety_instinct/report/zombie.py:308: _index_metrics and _numeric at zombie.py:278-308 index MetricValue rows by name; tests/test_report_zombie.py test_missing_metric_values_do_not_trip shows absent names are treated as not tripped. Body read only partially.",
+  "fix": null,
+  "first_seen": "polyglot-zombie-alignment--20261201T214154Z",
+  "sightings": [
+    "polyglot-zombie-alignment--20261201T214154Z"
+  ],
+  "fixed_by": null,
+  "duplicate_of": null,
+  "notes": []
+}

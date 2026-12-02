@@ -1,0 +1,23 @@
+{
+  "id": "I-d2d193e197",
+  "fingerprint": {
+    "file": "src/savviety_instinct/parse/typescript.py",
+    "rule": "silent-wrong-answer",
+    "source": "adversarial-review",
+    "target": "_walk_node"
+  },
+  "level": "medium",
+  "level_set_by": "run",
+  "state": "Open",
+  "summary": "A ternary nested inside another ternary's branch is emitted as a sibling TERNARY, not a child, so cognitive complexity drops the nesting penalty that typescript.yaml configures for it; the integration test pins the undercount.",
+  "consequence": "Nested TypeScript ternaries are emitted as siblings, so cognitive complexity misses the nesting penalty and a deeply nested ternary chain can stay below the cognitive and undocumented-complexity thresholds.",
+  "evidence": "src/savviety_instinct/parse/typescript.py:453: Raised by all three reviewers; reproduced: `function choose(a: boolean, b: boolean) { return a ? (b ? 1 : 2) : 3; }` yields control_flow ['ternary', 'ternary'] with 0 children each. tests/integration/test_typescript_metrics.py:204-213 pins cognitive 2 and says 'Sonar gives 3 ... recorded as F-4 and left unfixed'. F-4 is not in the plan's owner-accepted list (plan lines 56-62). Deep ternary chains are undercounted (reviewer trace: 8 nested give 8 instead of 36), which can keep a Function under COGNITIVE_THRESHOLD and UNDOCUMENTED_MIN_COGNITIVE.",
+  "fix": "Walk the consequence and alternative of a ternary as children of its TERNARY node (adapter-only change; no Python metric change), update the nestedTernary row to 3; or record F-4 as owner-accepted in the plan.",
+  "first_seen": "polyglot-zombie-alignment--20261201T214154Z",
+  "sightings": [
+    "polyglot-zombie-alignment--20261201T214154Z"
+  ],
+  "fixed_by": null,
+  "duplicate_of": null,
+  "notes": []
+}

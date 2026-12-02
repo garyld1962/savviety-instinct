@@ -1,0 +1,13 @@
+{
+  "run": "polyglot-zombie-alignment--20261130T053202Z",
+  "plan_file": "docs/plans/2026-11-29-polyglot-zombie-alignment.md",
+  "verdict": null,
+  "gate_state": "Exhausted",
+  "trigger": "terminal-state-not-success",
+  "mode": "lightweight",
+  "recommendations": [
+    {"id": "R-001", "target": "execute-plan-skill", "type": "tighten-gate", "summary": "End the fix loop for a Finding when a fix round returns the same commit as the round before, instead of running another review round", "evidence": "receipt.json#findings.F-24.history", "actionable": true, "confidence": "high"},
+    {"id": "R-002", "target": "execute-plan-skill", "type": "improve-prompt", "summary": "A fix agent that leaves a residual case of a critical Finding should return it as an ambiguity for the owner, not claim the fix", "evidence": "commit fd9c823, src/savviety_instinct/analyze/metrics/_resolve.py module docstring", "actionable": true, "confidence": "medium"}
+  ],
+  "headline": "End the fix loop for a Finding when a fix round returns the same commit as the round before"
+}

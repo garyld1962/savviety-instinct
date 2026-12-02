@@ -15,5 +15,9 @@ jobs:
           enable-cache: true
       - run: uv python install 3.12
       - run: uv sync --all-extras --dev
-      - run: uv run ruff check .
+      - run: uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy src
+      - run: uv build
       - run: uv run pytest
+      - run: uv run python -c "import tree_sitter, tree_sitter_python, tree_sitter_typescript; from tree_sitter import Language, Parser; Parser(Language(tree_sitter_python.language())); Parser(Language(tree_sitter_typescript.language_typescript())); Parser(Language(tree_sitter_typescript.language_tsx()))"
+      - run: uv run instinct --version
+      - run: uv run instinct zombie src/ --fail-above 19

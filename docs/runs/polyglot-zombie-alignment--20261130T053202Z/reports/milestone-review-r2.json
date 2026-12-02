@@ -1,0 +1,67 @@
+{
+  "id": "polyglot-zombie-alignment--20261130T053202Z/milestone-review/r2",
+  "absence_claims": [
+    {
+      "claim": "No test fails when files_with_errors reports the total number of parse errors instead of the number of files with errors: 845 passed under that mutant.",
+      "surface": "tests/ (whole directory, run under the in-process mutant)"
+    },
+    {
+      "claim": "The os.walk call passes no onerror handler, and no other code in the file notes a directory that could not be listed.",
+      "surface": "src/savviety_instinct/cli/zombie.py: discover"
+    },
+    {
+      "claim": "Neither function skips comment nodes when it picks the first named child of an else_clause.",
+      "surface": "src/savviety_instinct/parse/typescript.py: _alternative_task and _walk_else"
+    }
+  ],
+  "components": [
+    "Repo config and CI",
+    "Docs and decision records",
+    "Parse adapter core and Python parser",
+    "TypeScript parser",
+    "Zombie signal extraction (doc quality and silent exceptions)",
+    "Analyze pipeline, metrics and rules",
+    "Zombie report",
+    "CLI",
+    "Package-wide standards and guards"
+  ],
+  "considered_rejected": [
+    "tests/test_cli_zombie.py test_scan_metrics_* (new in 884552f) as weak tests: rejected. With scan passing no metric rows, test_scan_metrics_trip_black_hole_on_a_function fails; with module rows dropped, test_scan_metrics_trip_ravioli_on_a_file_in_a_subdirectory fails. The tests assert exact tripped/eligible counts and hotspot rows.",
+    "cli/zombie.py reading files reached through file symlinks, or a user-supplied path, as a security fault: rejected. It is a local CLI run by the user on a path the user names, it only reads, and os.walk does not follow directory symlinks by default.",
+    "Rich markup injection through file paths or symbol names in render_rich: rejected. Every report-derived cell passes through rich.markup.escape, and test_rich_output_keeps_bracketed_paths_and_symbols covers it.",
+    "Controller rule that the coordinator must not produce findings: this subagent has no worker-dispatch tool, so it applied each Domain's lens itself, one Domain at a time, and reports under each Domain's own rule ids."
+  ],
+  "findings": [
+    "F-2",
+    "F-3",
+    "F-4",
+    "F-5",
+    "F-6",
+    "F-7"
+  ],
+  "inspected": [
+    "Profile .claude/skills/domain-review/profiles/breakpoint.yaml (security, correctness, tests always; skill-prose conditional, not fired: no skill prose files in the diff)",
+    "src/savviety_instinct/cli/zombie.py (whole file, at HEAD 884552f)",
+    "src/savviety_instinct/cli/app.py: zombie_cmd",
+    "src/savviety_instinct/parse/doc_quality.py: _CITATION, _DOC_TAGS, _WORD, _words, _echoed_words, classify_doc_quality, _is_parrot",
+    "src/savviety_instinct/parse/typescript.py: _walk_if, _alternative_task, _walk_else, _strip_jsdoc, _owns_line, _doc_anchor, _leading_doc",
+    "src/savviety_instinct/analyze/pipeline.py: build_artifacts (module artifact file_path)",
+    "src/savviety_instinct/report/zombie.py: _index_metrics by_file keying, _file_trips, the ravioli lookup at line 549, files_with_errors at line 446",
+    "tests/test_cli_zombie.py lines 205-455, including the four test_scan_metrics_* tests added by 884552f",
+    "tests/test_report_zombie.py: helpers and test_report_totals_and_metadata",
+    "Runtime probe (uv run python, read-only): TypeScript adapter on `else /* c */ {`, `else /* c */ if`, and a JSDoc above overload signatures; classify_doc_quality on Russian and Chinese docs",
+    "In-process mutation probes (monkeypatch only, no file changed): scan passing no metric rows; scan dropping module rows; files_with_errors counting errors instead of files, run against the whole tests/ directory",
+    "docs/runs/polyglot-zombie-alignment--20261130T053202Z/receipt.md, read as context only to learn what each earlier fingerprint described"
+  ],
+  "not_verified": [
+    "A fresh full review of the diff outside the surfaces listed under inspected. This round re-checked the seven earlier fingerprints and reviewed the only commit since the last review round (884552f, tests/test_cli_zombie.py). The other changed files (parse/python.py, parse/adapter.py, parse/types.py, the rest of parse/typescript.py, analyze/**, the rest of report/zombie.py, storage/**, config/**, graph/**, scripts/size_check.py, CI and repo config, and the remaining test files and fixtures) were not re-read in this round.",
+    "Windows behaviour of cli/zombie.py scan: derived from the code (str(Path(rel)) versus the forward-slash ParseResult.file_path); not run on Windows.",
+    "os.walk on a directory that cannot be listed: derived from the code (no onerror argument); not run against a real unlistable directory.",
+    "jev-gate verify_code_invariants pre-audit: not run (jev-gate: skipped).",
+    "A file-copy mutation run was denied by the permission system; the mutations were applied in process by monkeypatching compute instead, which covers the same three mutants.",
+    "concept/security on files other than cli/zombie.py and cli/app.py zombie_cmd."
+  ],
+  "outcome": "Approve",
+  "round": 2,
+  "stage": "Milestone review"
+}

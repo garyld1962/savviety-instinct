@@ -1,0 +1,68 @@
+{
+  "id": "polyglot-zombie-alignment--20261129T165011Z/milestone-review/r1",
+  "absence_claims": [
+    {
+      "claim": "No new command, SQL, deserialisation, network or secret-handling sink was added in these files.",
+      "surface": "src/savviety_instinct/parse/adapter.py, analyze/pipeline.py, analyze/persistence.py, cli/app.py (diff ce52f1f..HEAD)"
+    },
+    {
+      "claim": "No test registers an adapter with more than one extension, so the no-partial-registration behaviour of _register is not exercised.",
+      "surface": "tests/test_parse_adapter.py"
+    },
+    {
+      "claim": "No test passes build_artifacts a ParseResult whose language is not Language.PYTHON.",
+      "surface": "tests/test_analyze_pipeline.py"
+    }
+  ],
+  "components": [
+    "repo-config-and-ci",
+    "docs",
+    "parse-layer",
+    "analyze-layer",
+    "report-zombie",
+    "cli",
+    "package-wide-standards-and-guards"
+  ],
+  "considered_rejected": [
+    "_discover_files now uses rglob('*') and filters by suffix, so a directory named like 'x.py' is a candidate: rejected, the old rglob('*.py') matched such directories too, so this is not a regression of this diff",
+    "run_pipeline and run_pipeline_with_persistence call get_adapter(suffix), which raises ValueError for an unknown extension: rejected, _discover_files only returns files whose suffix is registered",
+    "persistence.py dropped its own _module_ast_hash and artifact construction for pipeline.build_artifacts: rejected, the removed code was the same join-and-hash and the same Artifact fields; functions_analyzed is still incremented by the same count",
+    "assert context.parse_result is not None in CognitiveMetric.compute is stripped under python -O: rejected, resolve_function_node raises ValueError first, so the assert only narrows the type",
+    "Removing CLAUDE.md from .gitignore could expose secrets: rejected, the tracked file holds only commands and ground rules",
+    "Security: the only untrusted inputs are the scan path and file contents, which reach read_bytes and tree-sitter parsing only; no command, SQL, deserialisation or network sink was added in the inspected diff",
+    "tests/test_docstring_standard.py has no self-test and skips defs nested under module-level if/try blocks and all private names: rejected as below the bar for a breakpoint review; the exclusions are stated in the module docstring",
+    "No test routes a non-Python file through get_adapter in the pipeline: rejected, TypeScript adapters and their tests belong to Tasks 7 and 8, which have not run",
+    "_PZA_MAX = 14 is hard-coded in the citation test: rejected, AERS.md's highest id is PZA-FR-14, so the value is right today",
+    "CI runtime probe omits tree_sitter_typescript: rejected, Task 5 restores it"
+  ],
+  "findings": [
+    "F-1",
+    "F-2"
+  ],
+  "inspected": [
+    "profile .claude/skills/domain-review/profiles/breakpoint.yaml and concept prompts security/correctness/tests",
+    "git diff ce52f1f..HEAD for .github/workflows/ci.yml, .gitignore, CLAUDE.md",
+    "src/savviety_instinct/parse/adapter.py (whole file at HEAD)",
+    "src/savviety_instinct/parse/python.py and parse/__init__.py (diff)",
+    "src/savviety_instinct/analyze/pipeline.py (diff plus _discover_files, _is_suppressed, _module_ast_hash, build_artifacts at HEAD)",
+    "src/savviety_instinct/analyze/persistence.py (diff)",
+    "src/savviety_instinct/analyze/rules.py and analyze/metrics/cognitive.py (diff)",
+    "src/savviety_instinct/cli/app.py (diff)",
+    "tests/test_parse_adapter.py and tests/test_docstring_standard.py (whole files)",
+    "tests/test_analyze_pipeline.py and tests/test_cli_version.py (diff)",
+    "core/types.py Language enum and parse/types.py ParseResult header",
+    "command results at HEAD: uv run pytest (567 passed), ruff check src tests (clean), mypy src (clean), uv run instinct --version (prints version and metrics)"
+  ],
+  "not_verified": [
+    "Docstring-only diffs in the other 40-odd src files (analyze/metrics/* except cognitive.py, config/*, core/types.py body, graph/*, storage/*, package __init__ files): seen only in the diff stat, not read line by line",
+    "pyproject.toml and uv.lock: no change in this diff, not opened",
+    "ruff format --check and uv build: not run",
+    "jev-gate invariant pre-audit: skipped, the repo has no .jev-gate.toml",
+    "Domain workers were not dispatched as separate agents (no agent tool in this session); the three lenses were applied in one pass",
+    "Behaviour of the --version eager callback under shell completion (resilient parsing)",
+    "Whether every FR/NFR citation added to docstrings names the right requirement; only that the citation test passes"
+  ],
+  "outcome": "Needs changes",
+  "round": 1,
+  "stage": "Milestone review"
+}

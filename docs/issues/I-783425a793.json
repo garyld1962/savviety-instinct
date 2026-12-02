@@ -1,0 +1,23 @@
+{
+  "id": "I-783425a793",
+  "fingerprint": {
+    "file": "src/savviety_instinct/analyze/metrics/npath.py",
+    "rule": "unplanned-change",
+    "source": "plan-alignment",
+    "target": "_npath_of_function"
+  },
+  "level": "medium",
+  "level_set_by": "run",
+  "state": "Open",
+  "summary": "NPATH was restructured into a bottom-up table keyed by id(node), and the helper signatures changed. The plan allows no metric code change.",
+  "consequence": "NPATH was restructured even though the plan forbids metric code changes and keeps NPATH faults for a later versioned fix, so the next person to change NPATH works from a plan that does not describe the code; the values are the same.",
+  "evidence": "src/savviety_instinct/analyze/metrics/npath.py: The diff adds `_npath_of_function`. `_npath_of_children`, `_if_chain_npath`, `_try_chain_npath` and `_leaf_npath` now take a `body` dict, and NPathMetric.compute calls `_npath_of_function`. Beyond the closed decision, the plan accepts NPATH faults as unfixable this release because the fix would change metric code.",
+  "fix": "Revert, or add a planned task and decision.",
+  "first_seen": "polyglot-zombie-alignment--20261201T214154Z",
+  "sightings": [
+    "polyglot-zombie-alignment--20261201T214154Z"
+  ],
+  "fixed_by": null,
+  "duplicate_of": null,
+  "notes": []
+}

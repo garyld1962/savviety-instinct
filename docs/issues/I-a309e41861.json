@@ -1,0 +1,23 @@
+{
+  "id": "I-a309e41861",
+  "fingerprint": {
+    "file": "docs/size-check.md",
+    "rule": "unmet-criterion",
+    "source": "prd-acceptance",
+    "target": "AC-23"
+  },
+  "level": "high",
+  "level_set_by": "run",
+  "state": "Open",
+  "summary": "On requests, click and httpx, top-10 Hotspots must overlap the 10 largest Functions by at most 5; requests overlaps by 8.",
+  "consequence": "On requests, users get a top-10 hotspot list that is mostly the 10 largest functions, so the Zombie Index tells them little beyond 'big functions are risky'. That defeats PZA-FR-14 and the tool's main claim.",
+  "evidence": "docs/size-check.md: docs/size-check.md records `requests 3c7baaa... overlap=8 FAIL`, click overlap=4 PASS, httpx overlap=2 PASS, script exit code 1. The doc states 'PZA-FR-14 is not met' and that the owner accepted the miss for this release on 2026-11-30. The criterion text has no exception, so it stays unmet. Not re-run here (needs network).",
+  "fix": "Reopen the hotspot ranking rule so requests overlaps by 5 or less, then rerun scripts/size_check.py against the same pinned commits.",
+  "first_seen": "polyglot-zombie-alignment--20261201T214154Z",
+  "sightings": [
+    "polyglot-zombie-alignment--20261201T214154Z"
+  ],
+  "fixed_by": null,
+  "duplicate_of": null,
+  "notes": []
+}

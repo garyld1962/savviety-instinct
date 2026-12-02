@@ -1,0 +1,103 @@
+{
+  "id": "polyglot-zombie-alignment--20261129T181124Z/milestone-review/r1",
+  "absence_claims": [
+    {
+      "claim": "No test asserts the content of a hotspot row in rich output; the only rich assertions are 'Zombie Index', 'Heuristic' and 'No functions found'.",
+      "surface": "tests/test_cli_zombie.py"
+    },
+    {
+      "claim": "No test scans a path or symbol containing square brackets, and no test covers a file whose parse raises.",
+      "surface": "tests/test_cli_zombie.py"
+    },
+    {
+      "claim": "scan catches OSError from read_bytes only; nothing catches an exception raised by parse_source or metric.compute.",
+      "surface": "src/savviety_instinct/cli/zombie.py"
+    },
+    {
+      "claim": "No call to rich.markup.escape and no markup=False on the Console or tables.",
+      "surface": "src/savviety_instinct/cli/zombie.py"
+    },
+    {
+      "claim": "_leading_doc does not skip decorator siblings; `decorator` appears nowhere in the module.",
+      "surface": "src/savviety_instinct/parse/typescript.py"
+    }
+  ],
+  "components": [
+    "Repo config, CI and dependencies",
+    "Docs: decisions and traceability",
+    "Size check script",
+    "Parse adapter and Python parser",
+    "TypeScript parser",
+    "Analyze pipeline, rules and metrics",
+    "Zombie report",
+    "CLI",
+    "Package-wide standards and audits"
+  ],
+  "considered_rejected": [
+    "scan_root is an absolute path in JSON when the user passes an absolute path: ZombieReport.scan_root is documented as 'the scan argument as the user typed it' and tests/test_cli_zombie.py pins it, so it is intended.",
+    "A catch inside an anonymous callback counts toward no Function (probe: forEach callback with empty catch gave silent=1 for only the direct catch): the typescript.py module docstring states this as a deliberate rule.",
+    "`function g(a, b) { return f(); }` is classed RETURN_PASSTHROUGH: the Python adapter gives the same result for the equivalent source, so this is existing parity, not a regression in this diff.",
+    "else/elif bodies do not deepen cognitive nesting in typescript.yaml: same as python.yaml and the YAML comment documents it as an engine limit.",
+    "Mixed `a && b || c` yields one BOOLEAN_SEQUENCE: documented in _is_nested_boolean as per-group semantics.",
+    "`--fail-above` exits 1 on an empty scan: documented in run_zombie and tested.",
+    "os.walk in discover does not follow directory symlinks and the tool only reads local files the user names; no path-traversal or exfiltration surface found in cli/zombie.py.",
+    "Nested named functions count toward the enclosing Function's statements and control flow: Python gives the same (outer stmts 7 in the probe) and _collect_functions documents it.",
+    "Member calls such as `x.map()` resolve when the file defines a top-level `map`: affects only is_resolved on call sites, which the zombie report does not read; left for the full-profile review.",
+    "Default `suppress` has no node_modules entry, so `instinct run` now parses TypeScript under node_modules: config/models.py default list was not changed by this diff and the zombie command has its own skip list; a performance/operability point outside the breakpoint profile.",
+    "CI workflow change only adds lint, build, pytest and probe steps; no new secrets, permissions or third-party actions.",
+    "tree-sitter-typescript pinned to 0.23.* in pyproject.toml: no security concern found in the manifest change itself."
+  ],
+  "findings": [
+    "F-1",
+    "F-2",
+    "F-3",
+    "F-4",
+    "F-5",
+    "F-6",
+    "F-7"
+  ],
+  "inspected": [
+    "Profile profiles/breakpoint.yaml (domains: concept/security, concept/correctness, concept/tests always; concept/skill-prose conditional, not triggered: no skill prose files in the diff)",
+    "src/savviety_instinct/cli/zombie.py (full file)",
+    "src/savviety_instinct/cli/app.py (diff)",
+    "src/savviety_instinct/report/zombie.py (full file)",
+    "src/savviety_instinct/parse/typescript.py (full file)",
+    "src/savviety_instinct/parse/doc_quality.py (full file)",
+    "src/savviety_instinct/parse/python.py (diff)",
+    "src/savviety_instinct/parse/adapter.py (diff)",
+    "src/savviety_instinct/analyze/pipeline.py (diff)",
+    "src/savviety_instinct/analyze/persistence.py (diff)",
+    "src/savviety_instinct/analyze/rules.py (diff)",
+    "src/savviety_instinct/analyze/metrics/cognitive.py (diff and _compute)",
+    "src/savviety_instinct/core/cognitive_rules/typescript.yaml (full) and python.yaml increments (context)",
+    "scripts/size_check.py (full file)",
+    ".github/workflows/ci.yml, pyproject.toml, .gitignore, CLAUDE.md (diffs)",
+    "tests/test_cli_zombie.py (full file)",
+    "tests/test_docstring_standard.py (full file)",
+    "tests/test_parse_typescript_properties.py (full file)",
+    "tests/test_no_network.py (fixture and diff), tests/test_cli_version.py (diff)",
+    "tests/test_report_zombie_properties.py (lines 60-149)",
+    "tests/test_parse_silent_exceptions.py (lines 1-60)",
+    "Docstring-only diffs in storage/, config/, graph/, core/types.py, parse/types.py, parse/hashing.py, analyze/metrics/* and package __init__ files: scanned with a filter for non-docstring changes; only new ParseResult/FunctionDefNode/ClassDefNode fields, DocQualityKind, LOGGING_METHOD_NAMES and Protocol stub bodies turned up",
+    "Runtime probes (read-only, in scratchpad): TypeScript and Python adapters on edge inputs; `instinct zombie` end to end in rich and JSON formats; full `uv run pytest` (758 passed)"
+  ],
+  "not_verified": [
+    "tests/test_report_zombie.py: not opened",
+    "tests/test_parse_typescript.py: not opened (only grep hits)",
+    "tests/test_parse_doc_quality.py: not opened (only grep for decorator cases)",
+    "tests/test_parse_silent_exceptions.py after line 60",
+    "tests/test_report_zombie_properties.py lines 1-59",
+    "tests/integration/test_typescript_metrics.py: not opened beyond two grep hits",
+    "tests/test_analyze_pipeline.py, tests/test_analyze_rules.py, tests/test_parse_adapter.py: diffs not opened",
+    "tests/fixtures/typescript/*: only flow.ts lines 10-22 opened",
+    "uv.lock: diff not opened",
+    "scripts/size_check.py REFERENCE_COMMITS: the three SHAs were not checked against the upstream repositories (needs network)",
+    "Windows behaviour of the module-path join in cli/zombie.py scan: reasoned from pathlib semantics, not run on Windows",
+    "`instinct run` (persistence pipeline) on TypeScript files: not run end to end; the probe stopped at the missing config",
+    "jev-gate invariant pre-audit: skipped (server not called from this subagent)",
+    "Full bodies of storage/, config/, graph/ modules: only the changed lines were scanned"
+  ],
+  "outcome": "Needs changes",
+  "round": 1,
+  "stage": "Milestone review"
+}

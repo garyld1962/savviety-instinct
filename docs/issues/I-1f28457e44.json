@@ -1,0 +1,23 @@
+{
+  "id": "I-1f28457e44",
+  "fingerprint": {
+    "file": "src/savviety_instinct/parse/python.py",
+    "rule": "untested-input-assumption",
+    "source": "adversarial-review",
+    "target": "_docstring"
+  },
+  "level": "medium",
+  "level_set_by": "run",
+  "state": "Open",
+  "summary": "_docstring claims to match CPython but only accepts a single `string` node, so an implicitly concatenated docstring (which CPython stores as __doc__) is classified MISSING.",
+  "consequence": "A Python class or function whose docstring is written as implicitly concatenated strings is reported as missing a docstring, which can make it a false undocumented hotspot for the user.",
+  "evidence": "src/savviety_instinct/parse/python.py:608: Raised by the Minimalist; reproduced: `class C:\\n    \"Serves PZA-FR-7. \" \"Keep the cache local.\"\\n    def a(self): return 1\\n    def b(self): return 2` gives class doc_quality 'missing' although C.__doc__ is set and cites a requirement. With two methods the class is eligible, so it becomes a false undocumented hotspot. _is_docstring_node requires named[0].type == 'string'; tree-sitter emits concatenated_string.",
+  "fix": "In _docstring accept a concatenated_string first statement and join its string_content parts; leave _is_docstring_node (used by _count_statements) unchanged so Python statement counts do not move.",
+  "first_seen": "polyglot-zombie-alignment--20261201T214154Z",
+  "sightings": [
+    "polyglot-zombie-alignment--20261201T214154Z"
+  ],
+  "fixed_by": null,
+  "duplicate_of": null,
+  "notes": []
+}

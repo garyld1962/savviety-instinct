@@ -1,0 +1,190 @@
+[
+  {
+    "run": "polyglot-zombie-alignment--20261129T181124Z",
+    "run_folder": "docs/runs/polyglot-zombie-alignment--20261129T181124Z/",
+    "plan_slug": "polyglot-zombie-alignment",
+    "verdict": null,
+    "gate_state": "Exhausted",
+    "trigger": "terminal-state-not-success",
+    "recommendations": [
+      {
+        "id": "R-001",
+        "target": "plan-template",
+        "type": "add-rubric-rule",
+        "summary": "One command per acceptance bullet, and no bullet may assert a state a later task reverses",
+        "actionable": true,
+        "confidence": "high"
+      },
+      {
+        "id": "R-002",
+        "target": "execute-plan-skill",
+        "type": "improve-prompt",
+        "summary": "The implementer prompt should tell a lane to move its worktree to the run branch before the trailer search",
+        "actionable": true,
+        "confidence": "high"
+      },
+      {
+        "id": "R-003",
+        "target": "claude-md/commands",
+        "type": "tune-threshold",
+        "summary": "Raise fix_cycle_limit.per_run above 20 for plans with three milestones, or run one milestone per plan",
+        "actionable": true,
+        "confidence": "medium"
+      },
+      {
+        "id": "R-004",
+        "target": "aers-readiness",
+        "type": "add-rubric-rule",
+        "summary": "A success check must name a remedy that can change its outcome; hotspot ranking ignores weights and ceilings",
+        "actionable": false,
+        "confidence": "medium"
+      }
+    ]
+  },
+  {
+    "run": "polyglot-zombie-alignment--20261129T235630Z",
+    "run_folder": "docs/runs/polyglot-zombie-alignment--20261129T235630Z/",
+    "plan_slug": "polyglot-zombie-alignment",
+    "verdict": null,
+    "gate_state": "Exhausted",
+    "trigger": "terminal-state-not-success",
+    "recommendations": [
+      {
+        "id": "R-001",
+        "target": "plan-template",
+        "type": "add-rubric-rule",
+        "summary": "A closed decision that says record and report, do not fix needs a matching Expected Findings entry",
+        "actionable": true,
+        "confidence": "high"
+      },
+      {
+        "id": "R-002",
+        "target": "execute-plan-skill",
+        "type": "improve-prompt",
+        "summary": "Receipt clerk prompts should say the operator's chat message is not their task",
+        "actionable": true,
+        "confidence": "medium"
+      }
+    ]
+  },
+  {
+    "run": "polyglot-zombie-alignment--20261130T053202Z",
+    "run_folder": "docs/runs/polyglot-zombie-alignment--20261130T053202Z/",
+    "plan_slug": "polyglot-zombie-alignment",
+    "verdict": null,
+    "gate_state": "Exhausted",
+    "trigger": "terminal-state-not-success",
+    "recommendations": [
+      {
+        "id": "R-001",
+        "target": "execute-plan-skill",
+        "type": "tighten-gate",
+        "summary": "End the fix loop for a Finding when a fix round returns the same commit as the round before, instead of running another review round",
+        "actionable": true,
+        "confidence": "high"
+      },
+      {
+        "id": "R-002",
+        "target": "execute-plan-skill",
+        "type": "improve-prompt",
+        "summary": "A fix agent that leaves a residual case of a critical Finding should return it as an ambiguity for the owner, not claim the fix",
+        "actionable": true,
+        "confidence": "medium"
+      }
+    ]
+  },
+  {
+    "run": "polyglot-zombie-alignment--20261130T102133Z",
+    "run_folder": "docs/runs/polyglot-zombie-alignment--20261130T102133Z/",
+    "plan_slug": "polyglot-zombie-alignment",
+    "verdict": null,
+    "gate_state": "Exhausted",
+    "trigger": "terminal-state-not-success",
+    "recommendations": [
+      {
+        "id": "R-001",
+        "target": "execute-plan-skill",
+        "type": "tighten-gate",
+        "summary": "A Finding whose only fix a closed decision forbids should end the run as Approval required on first report, not after three review rounds",
+        "actionable": true,
+        "confidence": "high"
+      },
+      {
+        "id": "R-002",
+        "target": "execute-prd-skill",
+        "type": "add-rubric-rule",
+        "summary": "When a plan reuses existing enum kinds for a new language, audit each consumer of those kinds for per-kind behaviour before closing the decision",
+        "actionable": false,
+        "confidence": "medium"
+      },
+      {
+        "id": "R-003",
+        "target": "plan-template",
+        "type": "add-rubric-rule",
+        "summary": "Split a three-milestone PRD into one plan per milestone so each adversarial review covers a smaller diff",
+        "actionable": false,
+        "confidence": "medium"
+      }
+    ]
+  },
+  {
+    "run": "polyglot-zombie-alignment--20261201T211847Z",
+    "run_folder": "docs/runs/polyglot-zombie-alignment--20261201T211847Z/",
+    "plan_slug": "polyglot-zombie-alignment",
+    "verdict": "none",
+    "gate_state": "Approval required",
+    "trigger": "terminal-state-not-success",
+    "recommendations": [
+      {
+        "id": "R-001",
+        "target": "execute-plan-skill",
+        "type": "add-gate",
+        "summary": "Before launch on a new run after a frozen one, run every task's acceptance commands at HEAD and report a failing one, so a stale check is found in preflight",
+        "actionable": true,
+        "confidence": "high"
+      },
+      {
+        "id": "R-002",
+        "target": "execute-plan-skill",
+        "type": "tighten-gate",
+        "summary": "After a review fix is committed, run the acceptance checks of every task whose write scope or checked paths the fix touches",
+        "actionable": true,
+        "confidence": "medium"
+      },
+      {
+        "id": "R-003",
+        "target": "plan-template",
+        "type": "add-rubric-rule",
+        "summary": "An acceptance check must not assert an exact count of files in a folder that later work may add to; name the files or assert a minimum",
+        "actionable": true,
+        "confidence": "high"
+      }
+    ]
+  },
+  {
+    "run": "polyglot-zombie-alignment--20261201T214154Z",
+    "run_folder": "docs/runs/polyglot-zombie-alignment--20261201T214154Z/",
+    "plan_slug": "polyglot-zombie-alignment",
+    "verdict": "WARN",
+    "gate_state": "Success",
+    "trigger": "verdict-warn",
+    "recommendations": [
+      {
+        "id": "R-001",
+        "target": "execute-plan-skill",
+        "type": "tune-trigger",
+        "summary": "PRD acceptance should match an unmet criterion against the plan's Expected Findings by requirement id, so an owner-accepted miss does not set WARN again",
+        "actionable": true,
+        "confidence": "medium"
+      },
+      {
+        "id": "R-002",
+        "target": "claude-md/commands",
+        "type": "tune-threshold",
+        "summary": "Set fix_line: high for this repo so a major Finding with a reproduction, such as F-4, gets its 2 fix attempts",
+        "actionable": true,
+        "confidence": "medium"
+      }
+    ]
+  }
+]

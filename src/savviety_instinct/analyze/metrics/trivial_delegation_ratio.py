@@ -16,6 +16,8 @@ KNOWN GAPS (metric_version=1.0.0):
   parse.types.DelegationKind docstring for the full list.
 - Catalog "facade by design" dismissal is an R2 concern — we do not
   distinguish intentional delegation from accidental ravioli at this layer.
+
+Serves FR-7 and FR-8.
 """
 
 from __future__ import annotations
@@ -34,6 +36,14 @@ MIN_SAMPLE_SIZE: int = 20
 
 
 class TrivialDelegationRatioMetric:
+    """Module-scoped share of functions that only forward a call.
+
+    Confidence tops out at MEDIUM because the strict R1 classifier
+    misses some wrapper shapes. Not shape-invariant, because
+    classification compares argument names with parameter names.
+    Serves FR-7 and FR-13.
+    """
+
     id: str = "trivial_delegation_ratio"
     version: str = "1.0.0"
     applies_to: frozenset[ArtifactKind] = frozenset({ArtifactKind.MODULE})
@@ -44,6 +54,10 @@ class TrivialDelegationRatioMetric:
     shape_invariant: bool = False
 
     def compute(self, artifact: Artifact, context: AnalysisContext) -> MetricValue:
+        """Return trivial functions divided by all functions in the module.
+
+        Serves FR-7.
+        """
         if context.parse_result is None:
             raise ValueError(f"{self.id} requires AnalysisContext.parse_result")
         fns = context.parse_result.functions

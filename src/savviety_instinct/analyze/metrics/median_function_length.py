@@ -13,6 +13,8 @@ KNOWN GAPS (metric_version=1.0.0):
 - Even-count modules truncate via int() cast ([2, 5] → median 3.5 → int 3).
   Matches catalog "integer (median)" surface but loses precision. Fix via
   metric_version bump if calibration shows the truncation mis-ranks modules.
+
+Serves FR-7, FR-8 and NFR-22.
 """
 
 from __future__ import annotations
@@ -32,6 +34,13 @@ MIN_SAMPLE_SIZE: int = 10
 
 
 class MedianFunctionLengthMetric:
+    """Module-scoped median statement count.
+
+    [inferred] A median rather than a mean so one very long function does not hide
+    a module of short ones. Small samples report LOW confidence instead
+    of being dropped. Serves FR-7 and NFR-22.
+    """
+
     id: str = "median_function_length"
     version: str = "1.0.0"
     applies_to: frozenset[ArtifactKind] = frozenset({ArtifactKind.MODULE})
@@ -39,6 +48,10 @@ class MedianFunctionLengthMetric:
     shape_invariant: bool = True
 
     def compute(self, artifact: Artifact, context: AnalysisContext) -> MetricValue:
+        """Return the median statement count with a sample-size confidence tier.
+
+        Serves FR-7.
+        """
         if context.parse_result is None:
             raise ValueError(f"{self.id} requires AnalysisContext.parse_result")
         fns = context.parse_result.functions

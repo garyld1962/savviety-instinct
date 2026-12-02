@@ -16,6 +16,7 @@ dependencies = [
     "networkx>=3.2,<4",
     "blake3>=1.0,<2",
     "xxhash>=3.4,<4",
+    "tree-sitter-typescript==0.23.*",
 ]
 
 [project.scripts]
@@ -76,7 +77,7 @@ module = [
 strict = true
 
 [[tool.mypy.overrides]]
-module = ["tree_sitter.*", "tree_sitter_python"]
+module = ["tree_sitter.*", "tree_sitter_python", "tree_sitter_typescript"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

@@ -2,12 +2,20 @@
 
 from __future__ import annotations
 
+import dataclasses
 from pathlib import Path
 
 import pytest
 
-from savviety_instinct.analyze.pipeline import _is_suppressed, run_pipeline
+from savviety_instinct.analyze.pipeline import (
+    _discover_files,
+    _is_suppressed,
+    build_artifacts,
+    run_pipeline,
+)
 from savviety_instinct.config.models import InstinctConfig
+from savviety_instinct.core.types import ArtifactKind, Language
+from savviety_instinct.parse.adapter import get_adapter
 from tests._helpers import expected_row_count
 
 FIXTURES = Path(__file__).parent / "fixtures" / "python"
@@ -95,3 +103,70 @@ def test_is_suppressed_matches_leading_doublestar_at_root(
     top-level path has none, so the default suppress list was inert for
     `instinct run .` (2026-09-03 review, blocker 3)."""
     assert _is_suppressed(path, [pattern]) is expected
+
+
+def test_discover_files_skips_typescript_vendor_generated_and_test_files(
+    tmp_path: Path,
+) -> None:
+    """With no suppress patterns at all, TypeScript dependencies, build
+    output and tests are still left out (review finding F-3)."""
+    kept = ["src/app.ts", "src/view.tsx"]
+    skipped = [
+        "node_modules/pkg/index.ts",
+        ".next/server/page.ts",
+        "dist/app.ts",
+        "build/app.ts",
+        ".venv/lib/x.ts",
+        "src/__tests__/app.ts",
+        "src/app.test.ts",
+        "src/view.spec.tsx",
+    ]
+    for name in kept + skipped:
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("")
+    assert _discover_files(tmp_path, []) == [tmp_path / name for name in kept]
+    assert _discover_files(tmp_path / "src" / "app.test.ts", []) == []
+
+
+def test_discover_files_default_skips_leave_python_files_alone(tmp_path: Path) -> None:
+    """The built-in skips must not change which Python files `instinct run` sees."""
+    names = ["build/gen.py", "node_modules/gyp/gyp.py", "pkg/mod.spec.py", "pkg/mod.py"]
+    for name in names:
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("")
+    assert _discover_files(tmp_path, []) == sorted(tmp_path / name for name in names)
+
+
+def test_discover_files_scans_a_root_named_like_a_skip_directory(tmp_path: Path) -> None:
+    """A root directory called ``build`` is still scanned for its files."""
+    root = tmp_path / "build"
+    root.mkdir()
+    (root / "app.ts").write_text("")
+    assert _discover_files(root, []) == [root / "app.ts"]
+
+
+def test_discover_files_selects_only_registered_extensions(tmp_path: Path) -> None:
+    """Discovery returns ``.py`` files and leaves out ``.rs`` and ``.txt``, as a root too."""
+    (tmp_path / "a.py").write_text("x = 1\n")
+    (tmp_path / "b.rs").write_text("fn main() {}\n")
+    (tmp_path / "notes.txt").write_text("hi\n")
+    assert _discover_files(tmp_path, []) == [tmp_path / "a.py"]
+    assert _discover_files(tmp_path / "b.rs", []) == []
+
+
+def test_build_artifacts_takes_language_from_parse_result() -> None:
+    """Guard that artifacts carry the ParseResult's language, not a constant.
+
+    The Python fixture is relabelled as TypeScript so that a ``build_artifacts``
+    which hard-codes ``Language.PYTHON`` fails here; asserting on an unmodified
+    Python result could not tell the two implementations apart.
+    """
+    path = FIXTURES / "metric_fixtures.py"
+    result = dataclasses.replace(
+        get_adapter(path.suffix).parse_path(path), language=Language.TYPESCRIPT
+    )
+    artifacts = build_artifacts(path, result)
+    assert artifacts[0].kind is ArtifactKind.MODULE
+    assert all(a.kind is ArtifactKind.FUNCTION for a in artifacts[1:])
+    assert len(artifacts) == 1 + len(result.functions)
+    assert {a.language for a in artifacts} == {Language.TYPESCRIPT}

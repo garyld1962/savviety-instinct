@@ -17,6 +17,7 @@ KNOWN GAP (metric_version=1.0.0):
 Both gaps are documented in arch §1.1 pitfalls and tolerable because
 cyclomatic is de-emphasized in favor of cognitive_complexity per §1.1 notes.
 Fix in a later metric_version bump with finer-grained ControlFlowNode fields.
+Serves FR-7 and FR-8.
 """
 
 from __future__ import annotations
@@ -49,15 +50,33 @@ _DECISION_KINDS: frozenset[ControlFlowNodeKind] = frozenset(
 
 
 def _count_decisions(nodes: tuple[ControlFlowNode, ...]) -> int:
+    """Count the decision nodes in `nodes` and everything nested under them.
+
+    The walk keeps its own stack and does not recurse. A recursive walk
+    spends one Python stack frame per nesting level, so a function nested
+    several hundred levels deep raised ``RecursionError`` and
+    ``instinct zombie`` then reported the file as clean because it had no
+    metric rows. A count does not depend on visiting order, so the stack
+    order is free. Serves PZA-FR-10.
+    """
     count = 0
-    for node in nodes:
+    stack = list(nodes)
+    while stack:
+        node = stack.pop()
         if node.kind in _DECISION_KINDS:
             count += 1
-        count += _count_decisions(node.children)
+        stack.extend(node.children)
     return count
 
 
 class CyclomaticMetric:
+    """Function-scoped McCabe complexity.
+
+    [inferred] Kept alongside cognitive complexity because it is the familiar
+    baseline reviewers compare against, even though it ranks lower.
+    Shape-invariant, like every control-flow metric. Serves FR-7 and FR-8.
+    """
+
     id: str = "cyclomatic_complexity"
     version: str = "1.2.0"
     applies_to: frozenset[ArtifactKind] = frozenset({ArtifactKind.FUNCTION})
@@ -65,6 +84,10 @@ class CyclomaticMetric:
     shape_invariant: bool = True
 
     def compute(self, artifact: Artifact, context: AnalysisContext) -> MetricValue:
+        """Count decision nodes in the control-flow tree and add one.
+
+        Serves FR-7.
+        """
         fn = resolve_function_node(self.id, artifact, context)
         value = _count_decisions(fn.control_flow) + 1
         return MetricValue(

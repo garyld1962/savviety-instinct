@@ -1,0 +1,23 @@
+{
+  "id": "I-7c28cb82f5",
+  "fingerprint": {
+    "file": "src/savviety_instinct/analyze/pipeline.py",
+    "rule": "unplanned-change",
+    "source": "plan-alignment",
+    "target": "_is_skipped_by_default"
+  },
+  "level": "medium",
+  "level_set_by": "run",
+  "state": "Open",
+  "summary": "File discovery for `instinct run` now skips SKIP_DIRS, `__tests__` directories and `.test`/`.spec` files for non-Python languages. No task asks for the skip list in run discovery, nor for skipping test files anywhere.",
+  "consequence": "`instinct run` on a TypeScript project now silently leaves out test files and __tests__ directories, which no task asked for, so those users get no metrics for that code and cannot opt back in.",
+  "evidence": "src/savviety_instinct/analyze/pipeline.py:154: Task 7 asks discovery only to skip `.d.ts` and `.js`. Task 12's zombie skip list is node_modules, .next, dist, build, .venv and `*.d.ts`, and says zombie 'does not use the instinct run suppress list'. The code adds SKIP_DIRS, _TEST_DIR and _TEST_STEM_SUFFIXES, and `_discover_files` calls `_is_skipped_by_default`.",
+  "fix": "Remove the test-file and `__tests__` skipping, or add it to the plan. Keep the SKIP_DIRS share only if Task 12 is read to cover it.",
+  "first_seen": "polyglot-zombie-alignment--20261201T214154Z",
+  "sightings": [
+    "polyglot-zombie-alignment--20261201T214154Z"
+  ],
+  "fixed_by": null,
+  "duplicate_of": null,
+  "notes": []
+}

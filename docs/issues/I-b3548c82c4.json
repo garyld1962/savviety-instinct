@@ -1,0 +1,23 @@
+{
+  "id": "I-b3548c82c4",
+  "fingerprint": {
+    "file": "src/savviety_instinct/parse/hashing.py",
+    "rule": "unplanned-change",
+    "source": "plan-alignment",
+    "target": "sexp_text"
+  },
+  "level": "medium",
+  "level_set_by": "run",
+  "state": "Open",
+  "summary": "A new iterative s-expression printer, sexp_text, was added to hashing.py. The plan does not ask for it.",
+  "consequence": "hashing.py gained a new s-expression printer outside any task's write scope, so a maintainer cannot trace from the plan why the ast_hash input path changed.",
+  "evidence": "src/savviety_instinct/parse/hashing.py: Task 7 says the shape hash goes 'through parse/hashing.py'. Task 4 allows docstring changes only there, and hashing.py is not in Task 7's write scope. The new cursor walk replaces str(node) to avoid a C stack overflow.",
+  "fix": "Record it as a decision and add it to a task's write scope, or revert.",
+  "first_seen": "polyglot-zombie-alignment--20261201T214154Z",
+  "sightings": [
+    "polyglot-zombie-alignment--20261201T214154Z"
+  ],
+  "fixed_by": null,
+  "duplicate_of": null,
+  "notes": []
+}

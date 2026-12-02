@@ -1,0 +1,43 @@
+# Cognitive complexity increment rules for TypeScript / TSX.
+# Schema documented in analyze/rules.py :: CognitiveRules. Serves PZA-FR-5.
+#
+# Same Sonar cognitive-complexity semantics as python.yaml, applied to the
+# TypeScript adapter's mapping onto the shared ControlFlowNodeKind enum.
+# The owner decision of 2026-11-29 keeps the enum at 12 members, so the
+# adapter maps TypeScript constructs onto existing kinds:
+#   switch        -> match  (+1 plus nesting: Sonar counts the switch once
+#                            and ignores its arms)
+#   case/default  -> case   (+0, deepens nesting: arms are not counted
+#                            individually in Sonar, unlike Python's match
+#                            arms, but each arm body sits one level deeper)
+# The adapter emits `match` as a childless marker and hangs each arm's body
+# off a sibling `case` node, so the switch's nesting level has to come from
+# `case`. `increments_nesting` on `match` has no children to act on; it stays
+# true only to record that a switch is a nesting construct.
+#   do ... while  -> while  (+1 plus nesting, deepens nesting)
+#   catch         -> except (+1 plus nesting, deepens nesting: Sonar counts
+#                            a catch like an `if` and nests its body)
+#   try           -> try    (+0 and no nesting: only the catch clause counts)
+#   a ? b : c     -> ternary (+1 plus nesting, deepens nesting)
+# The metric engine adds the current nesting depth to every rule whose base is
+# above 0, so `else` and `elif` (else if) pay the nesting penalty here exactly
+# as in python.yaml; Sonar's flat +1 for them cannot be expressed in the
+# engine and no metric version is bumped for it.
+#
+# TypeScript has no comprehensions; the row exists only because the loader
+# requires every kind, and it is +0 so it can never fire.
+
+language: typescript
+increments:
+  if: {base: 1, increments_nesting: true}
+  elif: {base: 1, increments_nesting: false}
+  else: {base: 1, increments_nesting: false}
+  for: {base: 1, increments_nesting: true}
+  while: {base: 1, increments_nesting: true}
+  try: {base: 0, increments_nesting: false}
+  except: {base: 1, increments_nesting: true}
+  match: {base: 1, increments_nesting: true}
+  case: {base: 0, increments_nesting: true}
+  ternary: {base: 1, increments_nesting: true}
+  boolean_sequence: {base: 1, increments_nesting: false}
+  comprehension: {base: 0, increments_nesting: false}

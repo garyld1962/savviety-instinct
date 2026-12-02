@@ -2,7 +2,7 @@
 
 Arch §1.5. Reads the pre-computed `FunctionDefNode.statement_count` value
 from the parse layer (populated during Slice 3 Task 3). The metric itself
-does no traversal; it's a pure lookup.
+does no traversal; it's a pure lookup. Serves FR-7 and FR-8.
 """
 
 from __future__ import annotations
@@ -19,6 +19,12 @@ from savviety_instinct.core.types import (
 
 
 class StatementCountMetric:
+    """Function-scoped size measure that the module length metrics build on.
+
+    [inferred] The count is precomputed by the adapter because only the adapter
+    knows which native nodes are executable statements. Serves FR-7.
+    """
+
     id: str = "statement_count"
     version: str = "1.2.0"
     applies_to: frozenset[ArtifactKind] = frozenset({ArtifactKind.FUNCTION})
@@ -26,6 +32,10 @@ class StatementCountMetric:
     shape_invariant: bool = True
 
     def compute(self, artifact: Artifact, context: AnalysisContext) -> MetricValue:
+        """Return the adapter's precomputed statement count.
+
+        Serves FR-7.
+        """
         fn = resolve_function_node(self.id, artifact, context)
         return MetricValue(
             metric_id=self.id,

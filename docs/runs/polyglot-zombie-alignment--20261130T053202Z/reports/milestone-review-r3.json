@@ -1,0 +1,97 @@
+{
+  "id": "polyglot-zombie-alignment--20261130T053202Z/milestone-review/r3",
+  "absence_claims": [
+    {
+      "claim": "The file does not exist, so no jev-gate invariants were checked",
+      "surface": ".jev-gate.toml at the repository root"
+    },
+    {
+      "claim": "No network import, no subprocess call and no file write is present in the scan path of this module",
+      "surface": "src/savviety_instinct/cli/zombie.py"
+    },
+    {
+      "claim": "No skill prose file is in the diff, so concept/skill-prose was not selected",
+      "surface": "git diff --stat ce52f1f..HEAD (file list)"
+    }
+  ],
+  "components": [
+    "Repo config and CI",
+    "Docs and decision records",
+    "Parse adapter core and Python parser",
+    "TypeScript parser",
+    "Zombie signal extraction (doc quality and silent exceptions)",
+    "Analyze pipeline, metrics and rules",
+    "Zombie report",
+    "CLI",
+    "Package-wide standards and guards"
+  ],
+  "considered_rejected": [
+    "security: JSON scan_root can be an absolute path \u2014 it echoes the argument as typed, ZombieReport.scan_root documents that, and the byte-identical test removes it on purpose; every file path in the report is relative",
+    "security: the scan reads a file reached through a symlink \u2014 the report prints only names, lines and metrics, never file content, and os.walk does not follow directory symlinks",
+    "security: Rich markup injection through file or symbol names \u2014 render_rich escapes every report-derived cell",
+    "security: scripts/size_check.py runs git and instinct as subprocesses \u2014 arguments are fixed lists, commits are pinned by full SHA, and the cloned code is parsed, never executed",
+    "correctness: `instinct zombie` scans test files while `instinct run` skips TypeScript tests \u2014 PZA-FR-10 fixes the zombie skip list to node_modules, .next, dist, build, .venv and *.d.ts",
+    "correctness: `except: continue`, `return ()`, `return \"\"` and promise `.catch(() => {})` are not counted as swallowed \u2014 PZA-FR-7 lists the silent forms and these are not among them",
+    "correctness: any method named error/log/warn counts as logging whatever the receiver (toast.error, observer.error) \u2014 PZA-FR-7 says 'a logger method' and LOGGING_METHOD_NAMES documents the receiver-blind choice",
+    "correctness: a short function trips the black-hole rule on NPATH alone \u2014 recorded as a known false positive at NPATH_THRESHOLD, and the hint already differs",
+    "correctness: class hotspots in scripts/size_check.py can never match a largest-Function key, which lowers the overlap \u2014 PZA-FR-14 compares hotspots with Functions as written, and the plan fixes the check",
+    "correctness: `str(path) != \"\"` in run_zombie is dead code because str(Path('')) is '.' \u2014 harmless",
+    "correctness: the citation regex has no word boundary, so 'SFR-12' or 'XADR-1' counts as a citation \u2014 confirmed by probe, but too unlikely in real docs to raise",
+    "correctness: object-literal members written as `key: () => ...` are not Functions while `key() {}` is \u2014 PZA-FR-5 does not name property-assigned functions",
+    "correctness: non-UTF-8 bytes in a source file \u2014 both adapters decode with errors='replace' and a probe returned a result without raising",
+    "tests: test_zombie_opens_no_sockets asserts only the exit code \u2014 a blocked socket would raise inside the command and change the exit code, so the assertion is enough",
+    "tests: test_unreadable_file_is_skipped_and_noted patches Path.read_bytes instead of chmod \u2014 its docstring gives a sound reason (root ignores chmod)"
+  ],
+  "findings": [
+    "F-8",
+    "F-9",
+    "F-5",
+    "F-10",
+    "F-11",
+    "F-3",
+    "F-12"
+  ],
+  "inspected": [
+    "src/savviety_instinct/cli/zombie.py (whole file)",
+    "src/savviety_instinct/cli/app.py (diff: --version option, zombie_cmd, docstrings)",
+    "src/savviety_instinct/report/zombie.py (whole file)",
+    "src/savviety_instinct/analyze/pipeline.py (whole file)",
+    "src/savviety_instinct/analyze/metrics/_resolve.py (whole file)",
+    "src/savviety_instinct/analyze/persistence.py, analyze/rules.py, analyze/metrics/cognitive.py, core/types.py (code lines of the diff only)",
+    "src/savviety_instinct/parse/adapter.py (diff)",
+    "src/savviety_instinct/parse/_read.py (whole file)",
+    "src/savviety_instinct/parse/doc_quality.py (whole file)",
+    "src/savviety_instinct/parse/typescript.py (lines 60-1195)",
+    "src/savviety_instinct/parse/python.py (_count_silent_handlers, _is_silent_statement, _is_empty_value, _is_logging_call, _docstring only)",
+    "src/savviety_instinct/parse/types.py (LOGGING_METHOD_NAMES only)",
+    "src/savviety_instinct/core/cognitive_rules/typescript.yaml",
+    "scripts/size_check.py (whole file)",
+    ".github/workflows/ci.yml, pyproject.toml, .gitignore (diff)",
+    "tests/test_self_audit.py, tests/test_no_network.py (whole files)",
+    "tests/test_report_zombie_properties.py (lines 30-149)",
+    "tests/test_cli_zombie.py (unreadable-file, byte-identical, fail-above, missing-path, writes-nothing, syntax-error tests)",
+    "tests/test_parse_silent_exceptions.py (lines 137-204)",
+    "docs/prds/polyglot-zombie-alignment/PRD.md lines 98-172 (context only, to check behaviour against PZA-FR-3..14)",
+    "Runtime probes: parsed hand-written Python/TypeScript snippets through the adapters, ran the metric registry on a one-line two-function .ts file, and ran `instinct zombie --format json` on it"
+  ],
+  "not_verified": [
+    "Review method: this session has no tool to dispatch worker agents, so the three breakpoint Domains (security, correctness, tests) were applied one after another by a single reviewer instead of by parallel workers",
+    "jev-gate invariant pre-audit: skipped, the repo has no .jev-gate.toml so there are no invariants to send",
+    "src/savviety_instinct/parse/python.py outside the five functions listed under inspected (the iterative control-flow walk rewrite, delegation, call sites, function and class collection)",
+    "src/savviety_instinct/parse/typescript.py lines 1-59 (module docstring and imports)",
+    "src/savviety_instinct/parse/hashing.py, parse/types.py apart from LOGGING_METHOD_NAMES, parse/__init__.py",
+    "src/savviety_instinct/analyze/metrics/* other than _resolve.py and the cognitive.py diff",
+    "src/savviety_instinct/config/**, graph/**, storage/** (sqlite_store, interfaces, run_meta, fingerprint, _git), and every package __init__.py",
+    "src/savviety_instinct/analyze/persistence.py beyond the changed lines",
+    "tests/test_report_zombie.py, tests/test_parse_typescript.py, tests/test_parse_typescript_properties.py, tests/test_parse_doc_quality.py, tests/test_parse_adapter.py, tests/test_analyze_pipeline.py, tests/test_analyze_rules.py, tests/test_analyze_persistence.py, tests/test_docstring_standard.py, tests/test_cli_version.py, tests/integration/test_typescript_metrics.py",
+    "tests/test_cli_zombie.py outside the six tests listed under inspected",
+    "tests/fixtures/typescript/** and tests/fixtures/python/zombie/**",
+    "CLAUDE.md diff, uv.lock, docs/size-check.md, docs/plans/2026-11-29-polyglot-zombie-alignment-traceability.md, docs/postmortems/index.json",
+    "The full test suite, lint and mypy were not run in this review",
+    "Behaviour on Windows: the path-separator finding on cli/zombie.py scan comes from reading the code, not from a run on Windows",
+    "Grammar-gap masking (_grammar_gap_spans, _type_argument_start): read, but not probed for a real syntax error that masking could hide"
+  ],
+  "outcome": "Needs changes",
+  "round": 3,
+  "stage": "Milestone review"
+}

@@ -8,6 +8,8 @@ deferred to Slice 6 and raise `NotImplementedError`.
 Auto-upgrades the schema to head on construction (Slice 5 Scope #10):
 zero-friction for the MVP user; the Alembic Config object is cached
 module-level so per-test cost amortizes.
+
+Serves FR-12, FR-13, FR-14 and NFR-19.
 """
 
 from __future__ import annotations
@@ -96,6 +98,8 @@ class SQLAlchemyObservationStore:
     SQLite. Constructed once per `instinct run` invocation.
 
     Per Slice 5 Scope #10, schema is auto-upgraded to head on init.
+
+    The engine applies the arch §8.3 SQLite tuning. Serves FR-12.
     """
 
     def __init__(self, db_path: Path) -> None:
@@ -107,7 +111,10 @@ class SQLAlchemyObservationStore:
     # ---------- run lifecycle ----------
 
     def begin_run(self, meta: RunMeta) -> RunId:
-        """Insert a new `runs` row in 'running' status; return its id."""
+        """Insert a new `runs` row in 'running' status; return its id.
+
+        Serves FR-12.
+        """
         with self._engine.begin() as conn:
             result = conn.execute(
                 text(
@@ -143,7 +150,10 @@ class SQLAlchemyObservationStore:
 
     def complete_run(self, run_id: RunId, status: RunStatus) -> None:
         """Mark the run finished with the given terminal status and
-        stamp `completed_at` to the current UTC time."""
+        stamp `completed_at` to the current UTC time.
+
+        Serves FR-12.
+        """
         with self._engine.begin() as conn:
             conn.execute(
                 text(
@@ -183,6 +193,8 @@ class SQLAlchemyObservationStore:
             policy until Slice 6 surfaces a real consumer).
 
         Returns the artifact_id either way.
+
+        Serves FR-13 and FR-14.
         """
         metrics_json = json.dumps(
             {
@@ -296,6 +308,8 @@ class SQLAlchemyObservationStore:
         This is the substrate for the NFR-7 (≤15s re-run) target:
         skipping shape-invariant metric computation on stable artifacts
         is the dominant optimization on mature codebases.
+
+        Serves FR-14 and NFR-7.
         """
         with self._engine.begin() as conn:
             run_row = conn.execute(
@@ -352,7 +366,10 @@ class SQLAlchemyObservationStore:
     ) -> None:
         """Insert a `run_observations` link row. One per artifact
         sighting per run; the TTL (D7, deferred from Slice 5) eventually
-        trims these while keeping the underlying artifact rows."""
+        trims these while keeping the underlying artifact rows.
+
+        Serves FR-12 and FR-15.
+        """
         with self._engine.begin() as conn:
             conn.execute(
                 text(
@@ -381,7 +398,18 @@ class SQLAlchemyObservationStore:
     # ---------- not yet implemented (Slice 6) ----------
 
     def write_ranking(self, run_id: RunId, ranking: Ranking) -> None:
+        """Not implemented until Slice 6.
+
+        [inferred] Raises ``NotImplementedError`` rather than silently discarding, so
+        a caller that starts ranking before Slice 6 fails loudly.
+        Serves FR-18.
+        """
         raise NotImplementedError("write_ranking lands in Slice 6")
 
     def write_profile(self, run_id: RunId, profile: Profile) -> None:
+        """Not implemented until Slice 6.
+
+        Raises ``NotImplementedError`` for the same reason as
+        :meth:`write_ranking`. Serves FR-19.
+        """
         raise NotImplementedError("write_profile lands in Slice 6")

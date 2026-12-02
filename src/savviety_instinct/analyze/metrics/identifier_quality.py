@@ -17,6 +17,8 @@ VERSION HISTORY:
   Values change where shape-identical functions coexist in one file —
   each function now scores from its own identifiers instead of the
   first shape-match's.
+
+Serves FR-7 and FR-8.
 """
 
 from __future__ import annotations
@@ -40,6 +42,13 @@ def _is_meaningful(identifier: str) -> bool:
 
 
 class IdentifierQualityMetric:
+    """Function-scoped share of meaningful identifiers.
+
+    Not shape-invariant: it reads identifier text, which ``ast_hash``
+    omits, so its values are never served from a shape-keyed cache.
+    Serves FR-7 and FR-13.
+    """
+
     id: str = "identifier_quality"
     version: str = "1.1.0"
     applies_to: frozenset[ArtifactKind] = frozenset({ArtifactKind.FUNCTION})
@@ -49,6 +58,11 @@ class IdentifierQualityMetric:
     shape_invariant: bool = False
 
     def compute(self, artifact: Artifact, context: AnalysisContext) -> MetricValue:
+        """Return meaningful distinct identifiers divided by all distinct identifiers.
+
+        The denominator is floored at one so a function with no identifiers
+        scores 0.0 instead of dividing by zero. Serves FR-7.
+        """
         fn = resolve_function_node(self.id, artifact, context)
         all_identifiers = {fn.name} | set(fn.parameter_names) | set(fn.identifier_names)
         meaningful = {i for i in all_identifiers if _is_meaningful(i)}

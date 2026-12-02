@@ -1,4 +1,9 @@
-"""Config loading, validation, and scaffolding."""
+"""Config loading, validation, and scaffolding.
+
+Config is its own layer directly above ``core`` (arch §2) so the CLI
+and the pipeline read one validated ``InstinctConfig`` and never
+parse YAML themselves. Serves FR-24.
+"""
 
 from savviety_instinct.config.loader import (
     ConfigFileError,
