@@ -392,6 +392,23 @@ def _score_function(
     )
 
 
+def _density(cognitive: int | float, statements: int) -> Fraction | float:
+    """Return cognitive complexity per statement, the hotspot tie-break within a signal count.
+
+    Ranking by raw cognitive complexity mostly lists the largest Functions,
+    which the size check (PZA-FR-14) measures. Dividing by statements
+    favours short, tangled Functions over long ones of the same signal
+    count. Cognitive complexity may be an integer beyond float range (see
+    :func:`_numeric`), so an integer is divided exactly with
+    :class:`~fractions.Fraction`; a float stays a float. A Function with no
+    statements counts as one. Serves PZA-FR-9. [inferred] Measured on the
+    pinned size-check repositories, this lowers the overlap on requests from
+    8 to 6, which is still above the limit of 5 (docs/size-check.md).
+    """
+    count = max(statements, 1)
+    return Fraction(cognitive, count) if isinstance(cognitive, int) else cognitive / count
+
+
 def _file_trips(values: Mapping[str, MetricValue]) -> bool:
     """True when a file's delegation ratio or length bimodality is above its threshold."""
     delegation = _numeric(values.get("trivial_delegation_ratio"))
@@ -442,7 +459,8 @@ def compute(
 
     Every collection in the output is sorted on a total key, so shuffled
     inputs give an equal report. Hotspots rank by signal count, then
-    cognitive complexity (0 for a Class), then path, line, name and kind.
+    cognitive complexity per statement (0 for a Class), then path, line,
+    name and kind.
     Serves PZA-FR-8 and PZA-FR-9.
     """
     results = list(parse_results)
@@ -573,12 +591,12 @@ def _rank_hotspots(
 ) -> tuple[Hotspot, ...]:
     """Return the first `top` hotspots on the total ranking key :func:`compute` documents.
 
-    Each candidate is paired with its cognitive complexity (0 for a Class)
+    Each candidate is paired with its cognitive density (0 for a Class)
     only for the sort, so a Hotspot carries no ranking-only field.
     """
-    ranked: list[tuple[int | float, Hotspot]] = [
+    ranked: list[tuple[Fraction | float, Hotspot]] = [
         (
-            s.cognitive,
+            _density(s.cognitive, s.fn.statement_count),
             _hotspot(
                 s.fn.source_range.file_path,
                 s.fn.source_range.line_start,
