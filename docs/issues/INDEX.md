@@ -8,8 +8,8 @@ None.
 
 ## High
 
-- In TSX codebases, components wrapped at module level (`export const X = memo(() => ...)`, `forwardRef(...)`, HOCs) drop out of the scan with all their signals, so users get a Zombie Index that misses a common component form. `I-9ad58936c7` Open, `src/savviety_instinct/parse/typescript.py`
 - On requests, users get a top-10 hotspot list that is mostly the 10 largest functions, so the Zombie Index tells them little beyond 'big functions are risky'. That defeats PZA-FR-14 and the tool's main claim. `I-a309e41861` Open, `docs/size-check.md`
+- In TSX codebases, components wrapped at module level (`export const X = memo(() => ...)`, `forwardRef(...)`, HOCs) drop out of the scan with all their signals, so users get a Zombie Index that misses a common component form. `I-9ad58936c7` Fixed, `src/savviety_instinct/parse/typescript.py`
 
 ## Medium
 
