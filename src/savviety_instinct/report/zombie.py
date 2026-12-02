@@ -39,6 +39,7 @@ from savviety_instinct.parse.types import (
     FunctionDefNode,
     ParseResult,
 )
+from savviety_instinct.report.regions import InnerRegion, find_regions
 
 SUB_SCORE_NAMES: Final = (
     "swallowed_pulse",
@@ -200,6 +201,8 @@ class Hotspot:
     """Tripped signals, never empty, in the order of :data:`_HINTS`."""
     hint: str
     """Remediation advice, one sentence per signal."""
+    inner: tuple[InnerRegion, ...] = ()
+    """Where the complexity sits inside a large Function; empty for a Class or a small Function."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -427,6 +430,7 @@ def _hotspot(
     signals: tuple[str, ...],
     *,
     npath_only: bool = False,
+    inner: tuple[InnerRegion, ...] = (),
 ) -> Hotspot:
     """Build a Hotspot whose hint has one sentence per signal.
 
@@ -437,7 +441,7 @@ def _hotspot(
     hint = " ".join(
         _NPATH_ONLY_HINT if npath_only and s == "black_hole" else _HINTS[s] for s in signals
     )
-    return Hotspot(file_path, line, qualname, language, kind, signals, hint)
+    return Hotspot(file_path, line, qualname, language, kind, signals, hint, inner)
 
 
 def compute(
@@ -605,6 +609,7 @@ def _rank_hotspots(
                 ArtifactKind.FUNCTION,
                 s.signals,
                 npath_only=s.npath_only,
+                inner=find_regions(s.fn, s.language),
             ),
         )
         for s in scored
