@@ -179,6 +179,16 @@ def to_json(report: ZombieReport) -> str:
                 "kind": h.kind.value,
                 "signals": list(h.signals),
                 "hint": h.hint,
+                "inner": [
+                    {
+                        "line_start": r.line_start,
+                        "line_end": r.line_end,
+                        "kind": r.kind,
+                        "cognitive": r.cognitive,
+                        "share_percent": r.share_percent,
+                    }
+                    for r in h.inner
+                ],
             }
             for h in report.hotspots
         ],
@@ -221,6 +231,13 @@ def render_rich(report: ZombieReport) -> None:
                 escape(", ".join(h.signals)),
                 escape(h.hint),
             )
+            for r in h.inner:
+                spots.add_row(
+                    escape(f"  lines {r.line_start}-{r.line_end}"),
+                    escape(r.kind),
+                    escape(f"cognitive {r.cognitive} ({r.share_percent}%)"),
+                    "",
+                )
         console.print(spots)
     console.print(_HEURISTIC_NOTE)
 

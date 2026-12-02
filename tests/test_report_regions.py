@@ -1,0 +1,134 @@
+"""Inner regions: where inside a large Function the cognitive complexity sits."""
+
+from __future__ import annotations
+
+from savviety_instinct.core.types import (
+    Artifact,
+    ArtifactKind,
+    Confidence,
+    Language,
+    MetricValue,
+    SourceRange,
+)
+from savviety_instinct.parse.types import (
+    ControlFlowNode,
+    ControlFlowNodeKind,
+    DocQualityKind,
+    FunctionDefNode,
+    ParseResult,
+)
+from savviety_instinct.report.regions import INNER_MIN_STATEMENTS, InnerRegion, find_regions
+from savviety_instinct.report.zombie import compute
+
+IF = ControlFlowNodeKind.IF
+FOR = ControlFlowNodeKind.FOR
+
+
+def _node(
+    kind: ControlFlowNodeKind, start: int, end: int, *children: ControlFlowNode
+) -> ControlFlowNode:
+    """Build a control-flow node over lines ``start``-``end`` with the given children."""
+    return ControlFlowNode(kind, SourceRange("a.py", start, end), 0, children)
+
+
+def _fn(*blocks: ControlFlowNode, statements: int = 60) -> FunctionDefNode:
+    """Build a Function with the given top-level blocks."""
+    return FunctionDefNode(
+        name="f",
+        qualified_name="f",
+        enclosing_class=None,
+        source_range=SourceRange("a.py", 1, 200),
+        ast_hash="h",
+        parameter_names=(),
+        control_flow=blocks,
+        statement_count=statements,
+        doc_quality=DocQualityKind.REASONED,
+    )
+
+
+def test_dominant_block_is_the_only_region() -> None:
+    """A for-for-if block (6 of 7) is listed; the lone if (1 of 7) is under 25%."""
+    heavy = _node(FOR, 30, 60, _node(FOR, 31, 59, _node(IF, 32, 40)))
+    light = _node(IF, 10, 12)
+    assert find_regions(_fn(light, heavy), Language.PYTHON) == (InnerRegion(30, 60, "for", 6, 85),)
+
+
+def test_equal_blocks_list_in_line_order() -> None:
+    """Two blocks with equal complexity are both listed, earlier line first."""
+    later, earlier = _node(IF, 50, 55), _node(IF, 10, 15)
+    regions = find_regions(_fn(later, earlier), Language.PYTHON)
+    assert [(r.line_start, r.share_percent) for r in regions] == [(10, 50), (50, 50)]
+
+
+def test_at_most_three_regions() -> None:
+    """Four blocks at 25% each give three regions."""
+    blocks = [_node(IF, 10 * i, 10 * i + 5) for i in range(1, 5)]
+    assert [r.line_start for r in find_regions(_fn(*blocks), Language.PYTHON)] == [10, 20, 30]
+
+
+def test_spread_complexity_has_no_region() -> None:
+    """Five equal blocks hold 20% each, so there is no single place to point at."""
+    blocks = [_node(IF, 10 * i, 10 * i + 5) for i in range(1, 6)]
+    assert find_regions(_fn(*blocks), Language.PYTHON) == ()
+
+
+def test_small_function_has_no_region() -> None:
+    """A Function under the statement cutoff is read whole."""
+    assert (
+        find_regions(_fn(_node(IF, 5, 9), statements=INNER_MIN_STATEMENTS - 1), Language.PYTHON)
+        == ()
+    )
+
+
+def test_function_without_complexity_has_no_region() -> None:
+    """No control flow means a zero total, and no division by it."""
+    assert find_regions(_fn(), Language.PYTHON) == ()
+
+
+def test_very_deep_block_does_not_overflow_the_stack() -> None:
+    """A block nested 5,000 levels deep is summed without recursion."""
+    node = _node(IF, 5000, 5001)
+    for depth in range(4999, 0, -1):
+        node = _node(IF, depth, 6000, node)
+    (region,) = find_regions(_fn(node), Language.PYTHON)
+    assert region.share_percent == 100
+    assert region.cognitive == 5000 * 5001 // 2
+
+
+def test_hotspot_carries_regions_for_a_large_function_only() -> None:
+    """A large hotspot gets ``inner``; a small one, and the ranking, are unaffected."""
+    big = _fn(_node(FOR, 30, 60, _node(IF, 31, 40)), statements=60)
+    small = FunctionDefNode(
+        name="s",
+        qualified_name="s",
+        enclosing_class=None,
+        source_range=SourceRange("a.py", 300, 310),
+        ast_hash="hs",
+        parameter_names=(),
+        control_flow=(_node(IF, 301, 305),),
+        statement_count=5,
+        doc_quality=DocQualityKind.REASONED,
+    )
+    rows = []
+    for fn, cognitive in ((big, 40), (small, 30)):
+        artifact = Artifact(
+            ast_hash=fn.ast_hash,
+            language=Language.PYTHON,
+            kind=ArtifactKind.FUNCTION,
+            name=fn.name,
+            enclosing_scope=None,
+            source_range=fn.source_range,
+        )
+        for metric_id, value in (("cognitive_complexity", cognitive), ("npath", 1)):
+            rows.append((artifact, MetricValue(metric_id, value, "1", Confidence.HIGH)))
+    result = ParseResult(
+        file_path="a.py",
+        language=Language.PYTHON,
+        functions=(big, small),
+        classes=(),
+        call_sites=(),
+    )
+    report = compute([result], rows)
+    by_name = {h.qualname: h for h in report.hotspots}
+    assert by_name["f"].inner == (InnerRegion(30, 60, "for", 3, 100),)
+    assert by_name["s"].inner == ()
