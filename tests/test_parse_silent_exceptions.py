@@ -1,10 +1,12 @@
 """Swallowed-exception counts on ``FunctionDefNode`` in both languages.
 
 Each case is written once per language so the two adapters are held to
-the same rule: a handler counts when its body is empty, ``pass``, only
-logging calls, or a return of an empty value, and a handler inside a
-nested function counts toward the Function that encloses it. Serves
-PZA-FR-7.
+the same rule: a handler counts when it catches every error and its
+body is empty, ``pass``, only logging calls, or a return of an empty
+value, and a handler inside a nested function counts toward the Function
+that encloses it. A TypeScript ``catch`` always catches every error; a
+Python ``except`` does so when it is bare or names ``Exception`` or
+``BaseException``. Serves PZA-FR-7.
 """
 
 from __future__ import annotations
@@ -34,7 +36,7 @@ def _function(result: ParseResult, name: str) -> FunctionDefNode:
 
 def _py(handler_body: str) -> str:
     """Wrap a Python handler body in a function ``f`` with one try/except."""
-    return f"def f():\n    try:\n        work()\n    except ValueError as exc:\n{handler_body}\n"
+    return f"def f():\n    try:\n        work()\n    except Exception as exc:\n{handler_body}\n"
 
 
 def _ts(handler_body: str) -> str:
@@ -61,7 +63,7 @@ SILENT_CASES = [
     pytest.param("python", _py("        return False"), id="python-return-false"),
     pytest.param(
         "python",
-        "def f():\n    try:\n        work()\n    except* ValueError:\n        pass\n",
+        "def f():\n    try:\n        work()\n    except* Exception:\n        pass\n",
         id="python-except-group",
     ),
     pytest.param("typescript", _ts(""), id="ts-empty"),
@@ -123,7 +125,8 @@ def test_handler_that_acts_counts_zero(language: str, source: str) -> None:
     [
         pytest.param(
             "python",
-            _py("        pass") + "    try:\n        more()\n    except OSError:\n        pass\n",
+            _py("        pass")
+            + "    try:\n        more()\n    except BaseException:\n        pass\n",
             id="python",
         ),
         pytest.param(
@@ -150,7 +153,7 @@ def outer(fn):
         def method(self):
             try:
                 work()
-            except ValueError:
+            except Exception:
                 return None
     return wrapper
 """
@@ -225,3 +228,45 @@ def test_anonymous_callback_handler_counts_toward_enclosing_function() -> None:
     result = _parse("typescript", CALLBACK_TS)
     assert [fn.name for fn in result.functions] == ["outer"]
     assert _function(result, "outer").silent_exception_count == 2
+
+
+def _py_except(clause: str) -> str:
+    """Wrap a ``pass``-only Python handler headed by `clause` in a function ``f``."""
+    return f"def f():\n    try:\n        work()\n    {clause}:\n        pass\n"
+
+
+@pytest.mark.parametrize(
+    "clause",
+    [
+        "except",
+        "except Exception",
+        "except BaseException as exc",
+        "except (Exception)",
+        "except (KeyError, Exception) as exc",
+        "except builtins.Exception",
+        "except* BaseException as group",
+    ],
+)
+def test_python_handler_that_catches_everything_counts(clause: str) -> None:
+    """A bare handler, or one naming ``Exception`` or ``BaseException``, can swallow any error."""
+    assert _function(_parse("python", _py_except(clause)), "f").silent_exception_count == 1
+
+
+@pytest.mark.parametrize(
+    "clause",
+    [
+        "except ValueError",
+        "except OSError as exc",
+        "except (KeyError, IndexError)",
+        "except socket.error",
+        "except MyException",
+        "except* ValueError as group",
+    ],
+)
+def test_python_handler_for_named_errors_does_not_count(clause: str) -> None:
+    """Catching a named error and answering with nothing is the ask-forgiveness idiom.
+
+    ``except OSError: return False`` in an ``is_ipv4_address`` predicate
+    handles the one failure it names, so it is not a swallowed exception.
+    """
+    assert _function(_parse("python", _py_except(clause)), "f").silent_exception_count == 0

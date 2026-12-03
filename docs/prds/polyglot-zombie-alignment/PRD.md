@@ -110,7 +110,7 @@ No change in this table alters an existing identity, tightens an existing rule, 
 
 ### Milestone 3 — zombie signals and report
 
-- **PZA-FR-7** — Each **Function** **shall** carry a swallowed-exception count, and each **Function** and **Class** exactly one doc quality (`MISSING`, `PARROT`, `REASONED`), computed the same way for both **Languages**.
+- **PZA-FR-7** — Each **Function** **shall** carry a swallowed-exception count, and each **Function** and **Class** exactly one doc quality (`MISSING`, `PARROT`, `REASONED`), computed the same way for both **Languages**. A handler counts only when it catches every error: every TypeScript `catch`, and a Python `except` that is bare or names `Exception` or `BaseException` (owner decision 2026-12-03: on requests, click and httpx, 40 of 53 counted handlers caught a named error on purpose).
   - A handler is a **Swallowed Pulse** when its body does not re-raise, throw or exit, and is empty, `pass`, only logging calls (`print`, `console.*`, or a logger method), or a return of `None`, `null`, `undefined`, `{}`, `[]` or `false`. Handlers in nested functions do not count toward the outer **Function**.
   - A doc comment is a **Parrot Docstring** when 70% or more of its non-stopword words repeat the symbol's name or parameter names. A doc comment that cites a requirement or ADR is always `REASONED`. No doc comment is `MISSING`. *(alethic)*
 - **PZA-FR-8** — An **Ephemeral Scan** that scores at least one **Function** **shall** produce exactly one **Zombie Index**, a whole number from 0 to 100, in exactly one **Severity Band** (`HEALTHY` 0–19, `DRIFTING` 20–44, `INFECTED` 45–69, `CRITICAL` 70–100). The index is the weighted sum of five **Sub-scores**, each `min(1, share ÷ ceiling)`:

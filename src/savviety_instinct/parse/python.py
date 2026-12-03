@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Final
 
 import tree_sitter_python as tspython
 from tree_sitter import Language as TSLanguage
@@ -540,6 +541,9 @@ def _collect_identifiers(body_node: Node, source: bytes) -> tuple[str, ...]:
 def _count_silent_handlers(body_node: Node, source: bytes) -> int:
     """Count the ``except`` and ``except*`` handlers under `body_node` that swallow.
 
+    A handler swallows when it catches every error (see
+    :func:`_catches_everything`) and no statement in it acts on the error.
+
     The walk visits every node under the body, so a silent handler nested
     in another handler counts, and so does one inside a nested function or
     a class defined in the body. :func:`_collect_functions` never emits
@@ -556,14 +560,54 @@ def _count_silent_handlers(body_node: Node, source: bytes) -> int:
         node = stack.pop()
         if node.type in ("except_clause", "except_group_clause"):
             block = _block_of(node)
-            if block is not None and all(
-                _is_silent_statement(stmt, source)
-                for stmt in block.children
-                if stmt.is_named and stmt.type != "comment"
+            if (
+                block is not None
+                and _catches_everything(node, source)
+                and all(
+                    _is_silent_statement(stmt, source)
+                    for stmt in block.children
+                    if stmt.is_named and stmt.type != "comment"
+                )
             ):
                 count += 1
         stack.extend(node.children)
     return count
+
+
+_CATCH_ALL_NAMES: Final = frozenset({"Exception", "BaseException"})
+"""Exception classes that match any error a handler is likely to meet."""
+
+
+def _catches_everything(clause: Node, source: bytes) -> bool:
+    """True when an ``except`` clause is bare or names ``Exception`` or ``BaseException``.
+
+    A handler for a named error, such as ``except OSError: return False``
+    in a predicate, answers the one failure it expects; that is the
+    ask-forgiveness idiom, not a swallowed error. On requests, click and
+    httpx, 40 of the 53 handlers the body rule alone counted caught a
+    named error, and each one read was deliberate. A TypeScript ``catch``
+    cannot name a type, so every ``catch`` already catches everything and
+    the two adapters still apply one rule. The match is by name: a
+    project class called ``Exception`` or an alias of the builtin is not
+    resolved. Serves PZA-FR-7. [inferred] Owner decision 2026-12-03.
+    """
+    caught = [c for c in clause.children if c.is_named and c.type not in ("block", "comment")]
+    if not caught:
+        return True
+    stack = caught[:1]
+    while stack:
+        node = stack.pop()
+        if node.type == "as_pattern":
+            stack.append(node.children[0])
+        elif node.type in ("tuple", "parenthesized_expression"):
+            stack.extend(c for c in node.children if c.is_named)
+        elif node.type == "attribute":
+            attr = node.child_by_field_name("attribute")
+            if attr is not None and _text(attr, source) in _CATCH_ALL_NAMES:
+                return True
+        elif node.type == "identifier" and _text(node, source) in _CATCH_ALL_NAMES:
+            return True
+    return False
 
 
 def _is_silent_statement(stmt: Node, source: bytes) -> bool:
