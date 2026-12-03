@@ -46,3 +46,15 @@ The owner dropped the limit of 5. The overlap is reported for each pinned reposi
 Why: no ranking tried so far beat plain statement count on these repositories (premise tests, 2026-09-03), and the density tie-break above lowered requests from 8 to 6 and not to 5. A limit of 5 could be met only by tuning the ranking to the check, which would teach the check to pass and not make the ranking better at finding zombies. The count stays useful as a trend: a rise means the ranking is drifting toward size.
 
 `scripts/size_check.py` now prints `<repo> <sha> overlap=<n>` and exits 0. A scan that fails still raises. The latest numbers are in the Follow-up section above: requests 6, click 1, httpx 2. The historical PASS and FAIL lines above are kept as the record of what was measured then.
+
+## Follow-up: NPATH floor (2026-12-02)
+
+The black-hole rule now needs cognitive complexity of at least 15 when it trips on NPATH alone (PZA-FR-8). Before the floor, NPATH alone tripped 10 of 16 black holes on requests, 40 of 52 on click, 16 of 17 on httpx and 9 of 15 on Instinct. The overlap, measured with `scripts/size_check.py` on the same pinned commits:
+
+```text
+requests overlap=4
+click    overlap=2
+httpx    overlap=2
+```
+
+requests fell from 6 to 4 because NPATH-only black holes, which were mostly long functions, no longer lead the list. The count is a statistic and is not gated. The Zombie Index moved by 1 to 5 points: requests 36 to 33, click 35 to 30, httpx 39 to 37, Instinct 19 to 15. All three repositories stay `DRIFTING`.
