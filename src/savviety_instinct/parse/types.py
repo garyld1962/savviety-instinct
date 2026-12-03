@@ -179,9 +179,11 @@ class FunctionDefNode:
     silent_exception_count: int = 0
     """Handlers in this body that swallow the error, never negative.
 
-    A handler counts when it neither re-raises, throws nor exits and its
-    body is empty, ``pass``, only logging calls, or a return of an empty
-    value. A handler inside a nested function, callback or class defined
+    A handler counts when it catches every error, neither re-raises,
+    throws nor exits, and its body is empty, ``pass``, only logging calls,
+    or a return of an empty value. Every TypeScript ``catch`` catches
+    every error; a Python ``except`` does when it is bare or names
+    ``Exception`` or ``BaseException``. A handler inside a nested function, callback or class defined
     in this body counts here too: both adapters walk every node under the
     body, and nothing under a Function is emitted as a Function of its
     own, so this is the only count such a handler can reach. Serves

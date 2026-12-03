@@ -25,7 +25,7 @@ def swallow(items):
     for item in items:
         try:
             total += int(item)
-        except ValueError:
+        except Exception:
             pass
     return total
 """

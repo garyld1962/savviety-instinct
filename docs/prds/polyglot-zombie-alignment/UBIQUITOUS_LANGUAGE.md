@@ -47,7 +47,7 @@ Derived from `ONTOLOGY.md` — regenerated, never hand-edited.
 - A **Class** is defined in exactly one **Source File** (mandatory: Class→Source File; unique: Source File, start line, qualified name)
 - A **Class** has zero or more **Functions** as methods ([unconstrained])
 - A **Function** has exactly one shape hash (mandatory; not unique across Functions; unchanged by identifier renaming)
-- A **Function** has a swallowed-exception count (value domain: whole number ≥ 0; counts handlers whose body does not re-raise, throw or exit and is empty, `pass`, log-only, or returns an empty value; excludes handlers in nested functions)
+- A **Function** has a swallowed-exception count (value domain: whole number ≥ 0; counts handlers that catch every error (any TypeScript `catch`; a Python `except` that is bare or names `Exception` or `BaseException`) and whose body does not re-raise, throw or exit and is empty, `pass`, log-only, or returns an empty value; excludes handlers in nested functions)
 - A **Function** or **Class** has exactly one doc quality (mandatory; value domain: MISSING, PARROT, REASONED; PARROT at ≥ 70% name overlap; a requirement or ADR citation forces REASONED)
 - A **Function** has exactly one delegation kind (value domain: none, return_passthrough, assign_delegate, wrapper_no_transform)
 - A **Structural Clone Group** contains two or more **Functions** (value domain: members ≥ 2, each with statement count ≥ 5; mandatory: same Language and same shape hash)
