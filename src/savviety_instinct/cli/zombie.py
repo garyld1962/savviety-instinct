@@ -50,6 +50,29 @@ _LANGUAGE_OF_EXTENSION: Final = {
 }
 """Extensions the scan picks up, and the language each belongs to."""
 
+NON_PRODUCT_DIRS: Final = frozenset({"tests", "test", "__tests__", "docs", "examples"})
+"""Directory names whose files are tests, documentation or samples, not the product.
+
+Skipped by default because they bend every share the index is built
+from. On requests, click and httpx, test code held about 60% of the
+Functions and almost no swallowed handlers or black holes, which diluted
+those two sub-scores, while its look-alike test functions and undocumented
+test classes raised clone sprawl and undocumented complexity (50 of 62
+clones on httpx, 21 of 24 undocumented classes on requests). Serves
+PZA-FR-10. [inferred] Owner decision 2026-12-03.
+"""
+
+_TEST_STEM_SUFFIXES: Final = (".test", ".spec")
+"""Endings of a test file's stem by TypeScript convention, as in ``a.test.ts``."""
+
+
+def _is_test_file(name: str) -> bool:
+    """True for ``test_*.py``, ``*_test.py``, ``conftest.py`` and ``*.test.*`` / ``*.spec.*`` files."""
+    path = PurePosixPath(name)
+    if path.suffix == ".py":
+        return path.stem.startswith("test_") or path.stem.endswith("_test") or name == "conftest.py"
+    return path.stem.endswith(_TEST_STEM_SUFFIXES)
+
 
 class OutputFormat(StrEnum):
     """Output formats for ``instinct zombie``; a closed enum so Typer rejects others with exit 2. Serves PZA-FR-10."""
@@ -77,15 +100,22 @@ def parse_languages(value: str) -> frozenset[Language]:
     return frozenset(selected)
 
 
-def discover(root: Path, languages: frozenset[Language]) -> list[tuple[Path, str]]:
+def discover(
+    root: Path, languages: frozenset[Language], *, include_tests: bool = False
+) -> list[tuple[Path, str]]:
     """Return ``(path, relative posix path)`` for each file to scan, in sorted order.
 
     Skip-list directories are pruned during the walk instead of filtered
     afterwards, so ``node_modules`` is never traversed. ``.d.ts`` files
-    hold types only and are skipped. A file given as ``root`` is scanned
-    on its own, named by its basename. Serves PZA-FR-10.
+    hold types only and are skipped. Unless `include_tests` is set, test
+    files and :data:`NON_PRODUCT_DIRS` directories are skipped too. Both
+    skips apply below ``root`` only: a file given as ``root`` is scanned on
+    its own, named by its basename, and a ``root`` that is itself a test
+    directory is scanned, because naming it is asking for it. Serves
+    PZA-FR-10.
     """
     found: list[tuple[Path, str]] = []
+    skipped_dirs = SKIP_DIRS if include_tests else SKIP_DIRS | NON_PRODUCT_DIRS
 
     def wanted(name: str) -> bool:
         """Return whether `name` is in a selected language and is not a ``.d.ts`` file."""
@@ -95,16 +125,23 @@ def discover(root: Path, languages: frozenset[Language]) -> list[tuple[Path, str
     if root.is_file():
         return [(root, root.name)] if wanted(root.name) else []
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
+        dirnames[:] = sorted(d for d in dirnames if d not in skipped_dirs)
         for name in sorted(filenames):
-            if wanted(name):
+            if wanted(name) and (include_tests or not _is_test_file(name)):
                 full = Path(dirpath) / name
                 found.append((full, full.relative_to(root).as_posix()))
     found.sort(key=lambda pair: pair[1])
     return found
 
 
-def scan(root: Path, scan_root: str, languages: frozenset[Language], top: int) -> ZombieReport:
+def scan(
+    root: Path,
+    scan_root: str,
+    languages: frozenset[Language],
+    top: int,
+    *,
+    include_tests: bool = False,
+) -> ZombieReport:
     """Parse and measure every discovered file, then score the lot.
 
     A file that cannot be read is skipped and noted on stderr, not fatal. A
@@ -122,7 +159,7 @@ def scan(root: Path, scan_root: str, languages: frozenset[Language], top: int) -
     results = []
     metrics = []
     unreadable = 0
-    for path, rel in discover(root, languages):
+    for path, rel in discover(root, languages, include_tests=include_tests):
         try:
             source = path.read_bytes()
         except OSError:
@@ -242,7 +279,14 @@ def render_rich(report: ZombieReport) -> None:
     console.print(_HEURISTIC_NOTE)
 
 
-def run_zombie(path: Path, fmt: OutputFormat, top: int, lang: str, fail_above: int | None) -> None:
+def run_zombie(
+    path: Path,
+    fmt: OutputFormat,
+    top: int,
+    lang: str,
+    fail_above: int | None,
+    include_tests: bool = False,
+) -> None:
     """Run the scan, print it and exit 1 when the gate fails.
 
     The gate fails when the index exceeds ``fail_above``, or when there is
@@ -254,7 +298,13 @@ def run_zombie(path: Path, fmt: OutputFormat, top: int, lang: str, fail_above: i
     if not path.exists():
         typer.echo(f"Path not found: {path}", err=True)
         raise typer.Exit(code=2)
-    report = scan(path, str(path) if str(path) != "" else ".", languages, top)
+    report = scan(
+        path,
+        str(path) if str(path) != "" else ".",
+        languages,
+        top,
+        include_tests=include_tests,
+    )
     if fmt is OutputFormat.JSON:
         typer.echo(to_json(report))
     else:

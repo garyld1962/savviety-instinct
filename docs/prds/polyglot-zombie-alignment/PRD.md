@@ -67,7 +67,7 @@ Out of scope:
 - JavaScript files
 - Base-class extraction
 - A `--output <file>` flag; JSON goes to stdout
-- Skipping test files or honouring `.gitignore`
+- Honouring `.gitignore`
 
 Later:
 - Persisting the two signals as ordinary metrics in `instinct run`
@@ -125,7 +125,7 @@ No change in this table alters an existing identity, tightens an existing rule, 
 
   A **Structural Clone Group** is two or more **Functions** in one **Language** with the same shape hash, each with 5+ statements. A sub-score with nothing eligible is 0. The same inputs **shall** give byte-identical output. *(alethic)*
 - **PZA-FR-9** — A scan **shall** list up to `--top` **Hotspots**, at most one per **Function** or **Class**, ranked by the number of signals tripped (swallowed, black hole, clone, undocumented), then cognitive complexity per statement descending, then file path, line and qualified name. Each shows file path, line, qualified name, **Language**, signals and a remediation hint. *(alethic)*
-- **PZA-FR-10** — `instinct zombie [PATH]` (default `.`) **shall** scan every `.py`, `.ts`, `.mts`, `.cts` and `.tsx` file under the path, skipping `node_modules/`, `.next/`, `dist/`, `build/`, `.venv/` and `*.d.ts`, without needing `.instinct/` or git. It supports `--format rich|json`, `--top <int>` (default 10), `--lang python,typescript` and `--fail-above <int>`. File paths in output are relative to the scan root with forward slashes. *(deontic for the skip list)*
+- **PZA-FR-10** — `instinct zombie [PATH]` (default `.`) **shall** scan every `.py`, `.ts`, `.mts`, `.cts` and `.tsx` file under the path, skipping `node_modules/`, `.next/`, `dist/`, `build/`, `.venv/` and `*.d.ts`, without needing `.instinct/` or git. Below the path it also skips test, docs and example files (`tests/`, `test/`, `__tests__/`, `docs/`, `examples/`, `test_*.py`, `*_test.py`, `conftest.py`, `*.test.*`, `*.spec.*`) unless `--include-tests` is given (owner decision 2026-12-03). It supports `--format rich|json`, `--top <int>` (default 10), `--lang python,typescript`, `--fail-above <int>` and `--include-tests`. File paths in output are relative to the scan root with forward slashes. *(deontic for the skip list)*
 - **PZA-FR-11** — When the **Zombie Index** exceeds `--fail-above`, the command **shall** exit non-zero. When no **Function** is scored, there is no index: the report says nothing was found, JSON carries a null index, and the command exits non-zero if `--fail-above` was given. *(deontic)*
 - **PZA-FR-12** — `uv run instinct zombie src/ --fail-above 19` on this repository **shall** exit 0, and CI **shall** run it. *(deontic)*
 - **PZA-FR-13** — An **Ephemeral Scan** **shall** make no network call and **shall** write no file under the scan root. *(deontic)*
@@ -204,7 +204,7 @@ Product-level only; engineering decisions live in ./AERS.md.
 - Risk: the five ceilings (10%, 10%, 20%, 100%, 50%) are proposed values, not measured ones. They are named constants in one place so calibration is a one-file change.
 - Risk: the hotspot ranking tracks function size. The size check reports the overlap so the trend is visible; it does not gate a release. Decision 2026-12-02: a limit of 5 could be met only by tuning the ranking to the check.
 - Risk: the self-audit gate scores Instinct with rules this release writes. It guards against regression; it does not validate the index.
-- Risk: test files are scanned by default and often contain look-alike functions, which raises clone sprawl on test-heavy repos.
+- Risk: test files are recognised by name and directory only, so tests kept elsewhere are scored as source, and a source directory named `test`, `docs` or `examples` is skipped.
 - Risk: the 5-statement floor is the only guard against boilerplate clones.
 - Load-bearing assumption: `tree-sitter-typescript` has a release compatible with the pinned `tree-sitter>=0.22,<0.24`. Not verified this session; the runtime probe in `CLAUDE.md` is the check.
 - Load-bearing assumption: the seed's thresholds (cognitive > 25, npath > 200, delegation > 0.40, bimodality > 0.555) are kept as written, except that the npath trigger needs cognitive complexity ≥ 15 (owner decision 2026-12-02: npath alone tripped most black holes on requests, click, httpx and Instinct), and that length bimodality no longer trips the ravioli sub-score (owner decision 2026-12-03: the coefficient rises with skew, and on requests, click and httpx it tripped 60 of the 62 flagged files, 24 of the 27 with 30 or more Functions).
