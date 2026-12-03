@@ -94,13 +94,18 @@ PZA-FR-8. [inferred] Owner decision 2026-12-02, picked from floors of 8,
 """
 
 DELEGATION_THRESHOLD: Final = 0.40
-"""A file whose trivial delegation ratio is above this is ravioli."""
+"""A file whose trivial delegation ratio is above this is ravioli.
 
-BIMODALITY_THRESHOLD: Final = 0.555
-"""A file whose function-length bimodality is above this has a bimodal split.
-
-0.555 is the bimodality coefficient of a uniform distribution, the
-conventional line above which a sample is read as having two modes.
+Delegation is the only trip rule of ``ravioli_bimodal``. The rule once
+also tripped on ``function_length_bimodality`` above 0.555, but that
+coefficient rises with skew as well as with a second mode, and function
+lengths in ordinary code are skewed: most are short and a few are long.
+On requests, click and httpx, 60 of the 62 files the sub-score tripped
+did so on bimodality alone, among them 24 of the 27 files with 30 or more
+Functions, and the ones read had a single mode. The metric is still
+computed and reported by ``instinct run``; only this rule stopped reading
+it. The sub-score keeps its name because the JSON report names it.
+Serves PZA-FR-8. [inferred] Owner decision 2026-12-03.
 """
 
 SWALLOWED_MIN_STATEMENTS: Final = 3
@@ -420,12 +425,9 @@ def _density(cognitive: int | float, statements: int) -> Fraction | float:
 
 
 def _file_trips(values: Mapping[str, MetricValue]) -> bool:
-    """True when a file's delegation ratio or length bimodality is above its threshold."""
+    """True when a file's trivial delegation ratio is above :data:`DELEGATION_THRESHOLD`."""
     delegation = _numeric(values.get("trivial_delegation_ratio"))
-    bimodality = _numeric(values.get("function_length_bimodality"))
-    return (delegation is not None and delegation > DELEGATION_THRESHOLD) or (
-        bimodality is not None and bimodality > BIMODALITY_THRESHOLD
-    )
+    return delegation is not None and delegation > DELEGATION_THRESHOLD
 
 
 def _hotspot(
