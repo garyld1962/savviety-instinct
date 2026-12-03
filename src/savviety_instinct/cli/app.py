@@ -224,6 +224,9 @@ def zombie_cmd(
     fail_above: int | None = typer.Option(
         None, "--fail-above", min=0, max=100, help="Exit 1 when the index is above this."
     ),
+    include_tests: bool = typer.Option(
+        False, "--include-tests", help="Also scan test, docs and example files."
+    ),
 ) -> None:
     """Score PATH for Zombie Code and print the Zombie Index. Stores nothing.
     \f
@@ -238,7 +241,7 @@ def zombie_cmd(
         output = OutputFormat(fmt)
     except ValueError as e:
         raise typer.BadParameter(f"choose rich or json, not {fmt!r}") from e
-    run_zombie(path, output, top, lang, fail_above)
+    run_zombie(path, output, top, lang, fail_above, include_tests)
 
 
 _RESERVED_COMMAND_MESSAGE_FMT = (

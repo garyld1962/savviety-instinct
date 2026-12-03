@@ -58,3 +58,23 @@ httpx    overlap=2
 ```
 
 requests fell from 6 to 4 because NPATH-only black holes, which were mostly long functions, no longer lead the list. The count is a statistic and is not gated. The Zombie Index moved by 1 to 5 points: requests 36 to 33, click 35 to 30, httpx 39 to 37, Instinct 19 to 15. All three repositories stay `DRIFTING`.
+
+## Follow-up: rule fixes (2026-12-03)
+
+Three rules changed after the flagged items were read on the pinned commits. The ravioli sub-score trips on delegation ratio only (PZA-FR-8). A Python handler counts as swallowed only when it is bare or names `Exception` or `BaseException` (PZA-FR-7). Test, docs and example files are skipped unless `--include-tests` is given (PZA-FR-10). Weights and ceilings are unchanged. The Zombie Index after each change:
+
+| Repository | Before | Ravioli | Swallowed | Tests skipped |
+|---|---|---|---|---|
+| requests | 33 | 24 | 14 | 13 |
+| click | 30 | 20 | 16 | 28 |
+| httpx | 37 | 23 | 21 | 20 |
+
+click rises when tests are skipped because its tests held 58% of the Functions and no black holes, so they had been diluting the black-hole and swallowed shares. The overlap, measured with `scripts/size_check.py` after all three changes:
+
+```text
+requests overlap=6
+click    overlap=4
+httpx    overlap=3
+```
+
+The overlap rose from 4, 2 and 2. The cause was not isolated; the likely one is that the script's list of largest Functions now leaves out tests, as the scan does, and that fewer Functions trip two signals, so more of the ranking falls to single-signal black holes, which are long.

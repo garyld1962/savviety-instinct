@@ -140,6 +140,34 @@ def test_skip_list_and_declaration_files_are_not_scanned(tmp_path: Path) -> None
     assert _json(str(root))["files_scanned"] == 2
 
 
+def _tree_with_tests(root: Path) -> Path:
+    """Add one file in each test, docs and example location to :func:`_tree`; return `root`."""
+    _tree(root)
+    for directory in ("tests", "test", "__tests__", "docs", "examples"):
+        (root / "pkg" / directory).mkdir()
+        (root / "pkg" / directory / "helper.py").write_text(PY_SOURCE)
+    for name in ("test_a.py", "a_test.py", "conftest.py", "b.test.ts", "b.spec.tsx"):
+        (root / "pkg" / name).write_text(TS_SOURCE if "." in Path(name).stem else PY_SOURCE)
+    return root
+
+
+def test_test_docs_and_example_files_are_not_scanned_by_default(tmp_path: Path) -> None:
+    """Only the two source files are scanned; the ten test, docs and example files are not."""
+    assert _json(str(_tree_with_tests(tmp_path)))["files_scanned"] == 2
+
+
+def test_include_tests_scans_test_docs_and_example_files(tmp_path: Path) -> None:
+    """``--include-tests`` brings every skipped test, docs and example file back."""
+    assert _json(str(_tree_with_tests(tmp_path)), "--include-tests")["files_scanned"] == 12
+
+
+def test_a_test_file_or_directory_given_as_path_is_scanned(tmp_path: Path) -> None:
+    """The skip applies below PATH only, so naming a test file or folder scans it."""
+    root = _tree_with_tests(tmp_path)
+    assert _json(str(root / "pkg" / "tests"))["files_scanned"] == 1
+    assert _json(str(root / "pkg" / "test_a.py"))["files_scanned"] == 1
+
+
 def test_module_and_tsx_extensions_are_scanned(tmp_path: Path) -> None:
     """``.mts``, ``.cts`` and ``.tsx`` files are discovered as TypeScript.
 
