@@ -168,7 +168,6 @@ def test_constants_match_the_prd_table() -> None:
     assert zombie.NPATH_THRESHOLD == 200
     assert zombie.NPATH_MIN_COGNITIVE == 15
     assert zombie.DELEGATION_THRESHOLD == 0.40
-    assert zombie.BIMODALITY_THRESHOLD == 0.555
     assert zombie.SUB_SCORE_NAMES == (
         "swallowed_pulse",
         "cognitive_black_holes",
@@ -336,7 +335,7 @@ def test_undocumented_complexity_covers_functions_and_classes() -> None:
 
 
 def test_ravioli_bimodal_is_per_file_with_functions() -> None:
-    """A file with a function is eligible and trips above either threshold."""
+    """A file with a function is eligible and trips above the delegation threshold only."""
     results = [
         _result("empty.py"),  # no functions, not eligible
         _result("deleg.py", (_fn("f", 1, file_path="deleg.py"),)),
@@ -346,13 +345,13 @@ def test_ravioli_bimodal_is_per_file_with_functions() -> None:
     rows = [
         *_module_rows("empty.py", delegation=1.0, bimodality=1.0),
         *_module_rows("deleg.py", delegation=0.41),
-        *_module_rows("bimodal.py", bimodality=0.556),
+        *_module_rows("bimodal.py", bimodality=1.0),  # bimodality no longer trips
         *_module_rows("at_threshold.py", delegation=0.40, bimodality=0.555),
     ]
     report = compute(results, rows)
     sub = _sub(report, "ravioli_bimodal")
-    assert (sub.eligible, sub.tripped) == (3, 2)
-    assert sub.score == 1.0  # 66.7% over a 50% ceiling caps at 1
+    assert (sub.eligible, sub.tripped) == (3, 1)
+    assert sub.score == 0.667  # 33.3% over a 50% ceiling
     assert report.hotspots == ()  # ravioli is not a hotspot signal
 
 
