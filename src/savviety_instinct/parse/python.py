@@ -538,8 +538,11 @@ def _collect_identifiers(body_node: Node, source: bytes) -> tuple[str, ...]:
     return tuple(out)
 
 
-def _count_silent_handlers(body_node: Node, source: bytes) -> int:
-    """Count the ``except`` and ``except*`` handlers under `body_node` that swallow.
+def _silent_handlers(body_node: Node, source: bytes, file_path: str) -> tuple[SourceRange, ...]:
+    """Locate the ``except`` and ``except*`` handlers under `body_node` that swallow.
+
+    Each range spans the handler clause alone, and the ranges come in
+    source order whatever order the walk meets them in.
 
     A handler swallows when it catches every error (see
     :func:`_catches_everything`) and no statement in it acts on the error.
@@ -552,9 +555,9 @@ def _count_silent_handlers(body_node: Node, source: bytes) -> int:
     decorator wrapper or closure that swallows errors would be invisible.
     Its statements already count toward the enclosing Function, and its
     handlers now follow them. The TypeScript adapter applies the same
-    rule. Serves PZA-FR-7.
+    rule. Serves PZA-FR-7 and PZA-FR-9.
     """
-    count = 0
+    found: list[SourceRange] = []
     stack: list[Node] = list(body_node.children)
     while stack:
         node = stack.pop()
@@ -569,9 +572,9 @@ def _count_silent_handlers(body_node: Node, source: bytes) -> int:
                     if stmt.is_named and stmt.type != "comment"
                 )
             ):
-                count += 1
+                found.append(_source_range(node, file_path))
         stack.extend(node.children)
-    return count
+    return tuple(sorted(found, key=lambda r: (r.line_start, r.col_start)))
 
 
 _CATCH_ALL_NAMES: Final = frozenset({"Exception", "BaseException"})
@@ -932,7 +935,7 @@ def _function_node(
         statement_count=_count_statements(body_node),
         identifier_names=_collect_identifiers(body_node, source),
         delegation_kind=_classify_delegation(body_node, source, params),  # Slice 4b
-        silent_exception_count=_count_silent_handlers(body_node, source),
+        silent_handlers=_silent_handlers(body_node, source, file_path),
         doc_quality=classify_doc_quality(_docstring(body_node, source), name, params),
     )
 

@@ -39,7 +39,7 @@ from savviety_instinct.parse.types import (
     FunctionDefNode,
     ParseResult,
 )
-from savviety_instinct.report.regions import InnerRegion, find_regions
+from savviety_instinct.report.regions import InnerRegion, find_regions, find_swallowed_regions
 
 SUB_SCORE_NAMES: Final = (
     "swallowed_pulse",
@@ -209,7 +209,10 @@ class Hotspot:
     hint: str
     """Remediation advice, one sentence per signal."""
     inner: tuple[InnerRegion, ...] = ()
-    """Where the complexity sits inside a large Function; empty for a Class or a small Function."""
+    """Where to look inside a Function: its complexity when large, then its swallowing handlers.
+
+    Empty for a Class, and for a small Function that swallows nothing.
+    """
 
 
 @dataclass(frozen=True, slots=True)
@@ -618,7 +621,8 @@ def _rank_hotspots(
                 ArtifactKind.FUNCTION,
                 s.signals,
                 npath_only=s.npath_only,
-                inner=find_regions(s.fn, s.language),
+                inner=find_regions(s.fn, s.language)
+                + (find_swallowed_regions(s.fn) if "swallowed" in s.signals else ()),
             ),
         )
         for s in scored

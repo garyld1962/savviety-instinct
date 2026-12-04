@@ -675,8 +675,11 @@ def _classify_delegation(
     return DelegationKind.NONE
 
 
-def _count_silent_handlers(body: Node, source: bytes) -> int:
-    """Count the ``catch`` clauses under `body` that swallow the error.
+def _silent_handlers(body: Node, source: bytes, file_path: str) -> tuple[SourceRange, ...]:
+    """Locate the ``catch`` clauses under `body` that swallow the error.
+
+    Each range spans the ``catch`` clause alone, and the ranges come in
+    source order whatever order the walk meets them in.
 
     The walk visits every node under the body, so a silent ``catch``
     nested in another handler counts, and so does one inside an anonymous
@@ -686,9 +689,9 @@ def _count_silent_handlers(body: Node, source: bytes) -> int:
     at a nested scope would count that handler for no Function at all.
     Its statements already count toward the enclosing Function, and its
     handlers follow them. The Python adapter applies the same rule.
-    Serves PZA-FR-7.
+    Serves PZA-FR-7 and PZA-FR-9.
     """
-    count = 0
+    found: list[SourceRange] = []
     stack: list[Node] = list(body.children)
     while stack:
         node = stack.pop()
@@ -699,9 +702,9 @@ def _count_silent_handlers(body: Node, source: bytes) -> int:
                 for stmt in block.children
                 if stmt.is_named and stmt.type != "comment"
             ):
-                count += 1
+                found.append(_source_range(node, file_path))
         stack.extend(node.children)
-    return count
+    return tuple(sorted(found, key=lambda r: (r.line_start, r.col_start)))
 
 
 def _is_silent_statement(stmt: Node, source: bytes) -> bool:
@@ -1137,7 +1140,7 @@ def _build_function(
         delegation_kind=(
             _classify_delegation(body, source, params) if body is not None else DelegationKind.NONE
         ),
-        silent_exception_count=_count_silent_handlers(body, source) if body is not None else 0,
+        silent_handlers=(_silent_handlers(body, source, file_path) if body is not None else ()),
         doc_quality=classify_doc_quality(_leading_doc(node, source), name, params),
     )
 

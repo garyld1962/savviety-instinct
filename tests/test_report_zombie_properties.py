@@ -57,7 +57,9 @@ def _function(draw: st.DrawFn, file_path: str, line: int) -> tuple[FunctionDefNo
         ast_hash=draw(st.sampled_from(["h1", "h2", "h3", f"u{file_path}{line}"])),
         parameter_names=(),
         statement_count=draw(st.integers(0, 12)),
-        silent_exception_count=draw(st.integers(0, 2)),
+        silent_handlers=tuple(
+            SourceRange(file_path, line, line) for _ in range(draw(st.integers(0, 2)))
+        ),
         doc_quality=draw(st.sampled_from(list(DocQualityKind))),
     )
     artifact = Artifact(

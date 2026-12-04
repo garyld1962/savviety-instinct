@@ -59,7 +59,7 @@ def _fn(
         ast_hash=ast_hash if ast_hash is not None else f"hash-{file_path}-{line}",
         parameter_names=(),
         statement_count=statements,
-        silent_exception_count=silent,
+        silent_handlers=tuple(SourceRange(file_path, line, line) for _ in range(silent)),
         doc_quality=doc,
     )
 

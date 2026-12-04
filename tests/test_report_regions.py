@@ -22,6 +22,7 @@ from savviety_instinct.report.regions import (
     INNER_MIN_STATEMENTS,
     InnerRegion,
     find_regions,
+    find_swallowed_regions,
 )
 from savviety_instinct.report.zombie import compute
 
@@ -152,3 +153,68 @@ def test_hotspot_carries_regions_for_a_large_function_only() -> None:
     by_name = {h.qualname: h for h in report.hotspots}
     assert by_name["f"].inner == (InnerRegion(31, 40, "if", 2, 66),)
     assert by_name["s"].inner == ()
+
+
+def _swallowing(statements: int, *handler_lines: tuple[int, int]) -> FunctionDefNode:
+    """Build a Function with a silent handler on each of the given line spans."""
+    return FunctionDefNode(
+        name="f",
+        qualified_name="f",
+        enclosing_class=None,
+        source_range=SourceRange("a.py", 1, 200),
+        ast_hash="h",
+        parameter_names=(),
+        statement_count=statements,
+        silent_handlers=tuple(SourceRange("a.py", start, end) for start, end in handler_lines),
+        doc_quality=DocQualityKind.REASONED,
+    )
+
+
+def _hotspots(*functions: FunctionDefNode) -> dict[str, tuple[InnerRegion, ...]]:
+    """Scan `functions` with no metric rows and return each hotspot's regions by name."""
+    result = ParseResult(
+        file_path="a.py",
+        language=Language.PYTHON,
+        functions=functions,
+        classes=(),
+        call_sites=(),
+    )
+    return {h.qualname: h.inner for h in compute([result], []).hotspots}
+
+
+def test_swallowed_regions_list_each_handler_without_a_complexity() -> None:
+    """A handler region has lines and the kind ``swallowed``, and no complexity or share."""
+    assert find_swallowed_regions(_swallowing(5, (3, 4), (7, 8))) == (
+        InnerRegion(3, 4, "swallowed", None, None),
+        InnerRegion(7, 8, "swallowed", None, None),
+    )
+
+
+def test_at_most_three_swallowed_regions() -> None:
+    """A fourth handler is not listed; the first three in source order are."""
+    regions = find_swallowed_regions(_swallowing(40, (10, 11), (20, 21), (30, 31), (40, 41)))
+    assert [r.line_start for r in regions] == [10, 20, 30]
+
+
+def test_swallowed_hotspot_carries_its_handlers_even_when_small() -> None:
+    """A small swallowed hotspot still gets its handler: the handler is the finding."""
+    assert _hotspots(_swallowing(5, (7, 8))) == {"f": (InnerRegion(7, 8, "swallowed", None, None),)}
+
+
+def test_handler_regions_follow_the_complexity_regions() -> None:
+    """A large swallowed hotspot lists where its complexity sits, then its handlers."""
+    fn = FunctionDefNode(
+        name="f",
+        qualified_name="f",
+        enclosing_class=None,
+        source_range=SourceRange("a.py", 1, 200),
+        ast_hash="h",
+        parameter_names=(),
+        control_flow=(_node(FOR, 30, 60, _node(IF, 31, 40)),),
+        statement_count=60,
+        silent_handlers=(SourceRange("a.py", 12, 13),),
+        doc_quality=DocQualityKind.REASONED,
+    )
+    assert _hotspots(fn) == {
+        "f": (InnerRegion(31, 40, "if", 2, 66), InnerRegion(12, 13, "swallowed", None, None))
+    }

@@ -272,7 +272,11 @@ def render_rich(report: ZombieReport) -> None:
                 spots.add_row(
                     escape(f"  lines {r.line_start}-{r.line_end}"),
                     escape(r.kind),
-                    escape(f"cognitive {r.cognitive} ({r.share_percent}%)"),
+                    escape(
+                        ""
+                        if r.cognitive is None
+                        else f"cognitive {r.cognitive} ({r.share_percent}%)"
+                    ),
                     "",
                 )
         console.print(spots)
