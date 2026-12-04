@@ -1,4 +1,4 @@
-"""Inner regions: where inside a large Function its cognitive complexity sits.
+"""Inner regions: where inside a hotspot Function the reader should look.
 
 A hotspot that is a long Function says only that the whole Function is
 complex, which a reader can mistake for "it is big". A region points at the
@@ -7,6 +7,10 @@ ranges, so the reader sees where to look. A region only locates a problem:
 it has no hint, and it never becomes a hotspot or changes the ranking, the
 index or the size check. Serves PZA-FR-9. [inferred] The cutoffs below are
 a first guess, not calibrated.
+
+A Function that swallows errors also gets one region per swallowing
+handler, whatever its size: there the handler is the finding, and the
+parser already knows its lines.
 
 Cognitive complexity is a sum over control-flow nodes in which each node
 adds its rule increment plus the nesting carried down to it. A top-level
@@ -46,7 +50,7 @@ INNER_MAX_REGIONS: Final = 3
 
 @dataclass(frozen=True, slots=True)
 class InnerRegion:
-    """One top-level block of a large Function and its share of the complexity.
+    """One block of a hotspot Function: a share of its complexity, or a swallowing handler.
 
     Descriptive only: there is no hint, because the tool can say where the
     complexity is but not always how to fix it. Serves PZA-FR-9.
@@ -57,11 +61,22 @@ class InnerRegion:
     line_end: int
     """Last line of the block, inclusive."""
     kind: str
-    """The control-flow kind of the block, such as ``try`` or ``for``."""
-    cognitive: int
-    """Cognitive complexity of the block and everything inside it."""
-    share_percent: int
-    """The block's share of the Function's total, rounded down to a whole percent."""
+    """The control-flow kind of the block, such as ``try`` or ``for``.
+
+    ``swallowed`` marks a handler that swallows the error, after the signal
+    it explains.
+    """
+    cognitive: int | None
+    """Cognitive complexity of the block and everything inside it.
+
+    ``None`` for a swallowing handler, which is listed for what it does,
+    not for how complex it is.
+    """
+    share_percent: int | None
+    """The block's share of the Function's total, rounded down to a whole percent.
+
+    ``None`` for a swallowing handler.
+    """
 
 
 def _block_shares(fn: FunctionDefNode, language: Language) -> list[tuple[ControlFlowNode, int]]:
@@ -119,19 +134,40 @@ def find_regions(fn: FunctionDefNode, language: Language) -> tuple[InnerRegion, 
     rules = load_cognitive_rules(language)
     parts = _block_shares(fn, language)
     total = sum(value for _, value in parts)
-    regions = []
-    for node, value in parts:
-        if value * 100 < INNER_MIN_SHARE_PERCENT * total or value == 0:
-            continue
-        node, value = _descend(node, value, total, rules)
-        regions.append(
-            InnerRegion(
-                node.source_range.line_start,
-                node.source_range.line_end,
-                node.kind.value,
-                value,
-                value * 100 // total,
-            )
+    picked = [
+        _descend(node, value, total, rules)
+        for node, value in parts
+        if value != 0 and value * 100 >= INNER_MIN_SHARE_PERCENT * total
+    ]
+    picked.sort(key=lambda p: (-p[1], p[0].source_range.line_start, p[0].source_range.line_end))
+    return tuple(
+        InnerRegion(
+            node.source_range.line_start,
+            node.source_range.line_end,
+            node.kind.value,
+            value,
+            value * 100 // total,
         )
-    regions.sort(key=lambda r: (-r.cognitive, r.line_start, r.line_end))
-    return tuple(regions[:INNER_MAX_REGIONS])
+        for node, value in picked[:INNER_MAX_REGIONS]
+    )
+
+
+SWALLOWED_KIND: Final = "swallowed"
+"""The ``kind`` of a region that is a swallowing handler; the name of the signal it explains."""
+
+
+def find_swallowed_regions(fn: FunctionDefNode) -> tuple[InnerRegion, ...]:
+    """Return a region for each handler in ``fn`` that swallows the error.
+
+    Unlike :func:`find_regions` there is no size cutoff: the swallowed
+    signal trips on Functions of three statements, and the handler is the
+    exact thing to fix, so its lines help in a short Function too. The
+    first :data:`INNER_MAX_REGIONS` handlers in source order are listed,
+    which keeps a Function full of them from flooding the table. The
+    caller decides whether the signal tripped. Serves PZA-FR-9.
+    [inferred]
+    """
+    return tuple(
+        InnerRegion(r.line_start, r.line_end, SWALLOWED_KIND, None, None)
+        for r in fn.silent_handlers[:INNER_MAX_REGIONS]
+    )

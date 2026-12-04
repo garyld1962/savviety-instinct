@@ -270,3 +270,34 @@ def test_python_handler_for_named_errors_does_not_count(clause: str) -> None:
     handles the one failure it names, so it is not a swallowed exception.
     """
     assert _function(_parse("python", _py_except(clause)), "f").silent_exception_count == 0
+
+
+@pytest.mark.parametrize(
+    ("language", "source", "expected"),
+    [
+        pytest.param(
+            "python",
+            _py("        pass")
+            + "    try:\n        more()\n    except BaseException:\n        log.error('x')\n        return None\n",
+            [(4, 5), (8, 10)],
+            id="python",
+        ),
+        pytest.param(
+            "typescript",
+            "function f() {\n  try { work(); } catch {}\n  try {\n    more();\n  } catch (e) {\n    return null;\n  }\n}\n",
+            [(2, 2), (5, 7)],
+            id="typescript",
+        ),
+    ],
+)
+def test_silent_handlers_carry_their_lines_in_source_order(
+    language: str, source: str, expected: list[tuple[int, int]]
+) -> None:
+    """Each silent handler is recorded from its ``except`` or ``catch`` line to its last line.
+
+    The report points a reader at these lines, so they span the handler
+    clause alone, not the ``try`` it belongs to, and they come in source
+    order whatever order the walk met them in. Serves PZA-FR-9.
+    """
+    handlers = _function(_parse(language, source), "f").silent_handlers
+    assert [(r.line_start, r.line_end) for r in handlers] == expected

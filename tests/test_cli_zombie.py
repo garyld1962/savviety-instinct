@@ -628,3 +628,25 @@ def test_one_very_deep_expression_does_not_kill_the_scan(tmp_path: Path) -> None
     assert data["files_scanned"] == 2
     assert data["files_with_errors"] == 0
     assert data["functions_scored"] == 2
+
+
+def test_swallowed_hotspot_lists_its_handler_lines(tmp_path: Path) -> None:
+    """A swallowed hotspot names the handler's lines in JSON and in the table.
+
+    The handler has no complexity of its own, so the JSON carries ``null``
+    for it and the table leaves that cell empty. Serves PZA-FR-9 and
+    PZA-FR-11.
+    """
+    root = str(_tree(tmp_path))
+    (hotspot,) = (h for h in _json(root)["hotspots"] if h["qualname"] == "swallow")
+    assert hotspot["inner"] == [
+        {
+            "line_start": 7,
+            "line_end": 8,
+            "kind": "swallowed",
+            "cognitive": None,
+            "share_percent": None,
+        }
+    ]
+    result = runner.invoke(app, ["zombie", root], env={"COLUMNS": "200"})
+    assert _cells(result.stdout, "lines 7-8") == ["lines 7-8", "swallowed", "", ""]

@@ -176,8 +176,11 @@ class FunctionDefNode:
     # Defaults to NONE so existing Slice 3/4a tests that construct
     # FunctionDefNode directly don't need to pass this field.
     delegation_kind: DelegationKind = DelegationKind.NONE
-    silent_exception_count: int = 0
-    """Handlers in this body that swallow the error, never negative.
+    silent_handlers: tuple[SourceRange, ...] = ()
+    """Where each handler in this body that swallows the error is, in source order.
+
+    Each range runs from the ``except`` or ``catch`` line to the handler's
+    last line, so a report can point at the handler itself (PZA-FR-9).
 
     A handler counts when it catches every error, neither re-raises,
     throws nor exits, and its body is empty, ``pass``, only logging calls,
@@ -186,7 +189,7 @@ class FunctionDefNode:
     ``Exception`` or ``BaseException``. A handler inside a nested function, callback or class defined
     in this body counts here too: both adapters walk every node under the
     body, and nothing under a Function is emitted as a Function of its
-    own, so this is the only count such a handler can reach. Serves
+    own, so this is the only Function such a handler can reach. Serves
     PZA-FR-7.
     """
     doc_quality: DocQualityKind = DocQualityKind.MISSING
@@ -195,6 +198,15 @@ class FunctionDefNode:
     Defaults to ``MISSING`` so constructors written before PZA-FR-7 stay
     valid. Serves PZA-FR-7.
     """
+
+    @property
+    def silent_exception_count(self) -> int:
+        """Number of handlers in this body that swallow the error.
+
+        Derived from ``silent_handlers`` so the count and the locations
+        cannot disagree. Serves PZA-FR-7.
+        """
+        return len(self.silent_handlers)
 
     @property
     def is_method(self) -> bool:
